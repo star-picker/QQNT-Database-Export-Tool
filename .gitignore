@@ -39,3 +39,6 @@ logs/
 Thumbs.db
 .idea/
 .vscode/
+
+# Runtime cache
+non_friends_cache.json
