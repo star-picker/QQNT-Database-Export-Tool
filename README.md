@@ -57,6 +57,19 @@ ARK-1 读取已解密的 QQNT 本地数据库（`nt_msg` / `profile_info` / `gro
 
 ---
 
+## AI / 无头调用
+
+仓库内置了一个 agent skill（`skills/ark1/SKILL.md`），让 AI 可以把 ARK-1 当作只读的无头工具使用：
+
+    python skills/ark1/scripts/ark1_headless.py --workdir /path/to/db status
+    python skills/ark1/scripts/ark1_headless.py --workdir /path/to/db groups
+    python skills/ark1/scripts/ark1_headless.py --workdir /path/to/db history --type group --id GROUP_UID --limit 20
+    python skills/ark1/scripts/ark1_headless.py --workdir /path/to/db search --chat-type group --query "关键词"
+
+helper 会在临时端口启动本地服务、调用 HTTP API、输出 JSON，然后自动关闭服务。安装方式和安全边界见 [skills/ark1/README.md](skills/ark1/README.md)。
+
+---
+
 ## 快速开始
 
 ### 方式一：下载可执行文件
@@ -221,6 +234,7 @@ WebSocket 默认监听 `8765`，用于聊天预览、导出进度、VISION 事�
 ├── decrypt.config         # SQLCipher 参数模板
 ├── export_config.json     # 默认导出配置
 ├── requirements.txt
+├── skills/ark1/          # AI agent skill + headless helper
 └── docs/
     └── BUILD.md           # 构建与发布说明
 ```

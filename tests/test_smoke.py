@@ -25,6 +25,8 @@ REQUIRED_ASSETS = [
     "export_config.json",
     "decrypt.config",
     "requirements.txt",
+    "skills/ark1/SKILL.md",
+    "skills/ark1/scripts/ark1_headless.py",
 ]
 
 

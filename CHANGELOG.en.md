@@ -10,6 +10,10 @@ and commits follow [Conventional Commits](https://www.conventionalcommits.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **feat(skill):** add the `skills/ark1` agent skill and `ark1_headless.py` for read-only AI access to status, contacts, chat history and FTS search
+
 ## [1.1.0] - 2026-12-11
 
 First feature release, with the core synced from ARK v15.0.13.
