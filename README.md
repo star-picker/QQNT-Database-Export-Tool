@@ -235,6 +235,7 @@ WebSocket 默认监听 `8765`，用于聊天预览、导出进度、VISION 事�
 ├── export_config.json     # 默认导出配置
 ├── requirements.txt
 ├── skills/ark1/          # AI agent skill + headless helper
+├── scripts/              # maintainer scripts (wiki sync)
 └── docs/
     └── BUILD.md           # 构建与发布说明
 ```
@@ -252,6 +253,16 @@ pyinstaller --clean --noconfirm build.spec
 ```
 
 更多说明（图标、体积、GitHub Actions 自动构建）见 [docs/BUILD.md](docs/BUILD.md)。
+
+---
+
+## Wiki
+
+双语文档的源码在 [docs/wiki](docs/wiki/Home.md)，覆盖安装、Web 控制台、CLI、FTS、数据库编辑器、局域网、故障排查、构建、HTTP API、数据模型和 AI skill。
+
+GitHub Wiki 需要先在网页上创建第一页，之后可以运行 `scripts/publish-wiki.sh` 同步：
+
+    ./scripts/publish-wiki.sh
 
 ---
 

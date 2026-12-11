@@ -1,0 +1,31 @@
+## ARK-1 Wiki
+
+### 中文
+- [首页](Home)
+- [安装与升级](Installation)
+- [Web 控制台](Web-Console)
+- [命令行](CLI)
+- [FTS 全文检索](FTS-Search)
+- [HTTP API 与 WebSocket](HTTP-API)
+- [数据模型](Data-Model)
+- [AI Skill 与无头调用](AI-Skill)
+- [数据库编辑器](Database-Editor)
+- [局域网与远程访问](LAN-Remote)
+- [故障排查](Troubleshooting)
+- [构建与发布](Building)
+- [FAQ](FAQ)
+
+### English
+- [Home](Home#english)
+- [Installation](Installation#english)
+- [Web Console](Web-Console#english)
+- [CLI](CLI#english)
+- [FTS Search](FTS-Search#english)
+- [HTTP API and WebSocket](HTTP-API#english)
+- [Data Model](Data-Model#english)
+- [AI Skill and Headless](AI-Skill#english)
+- [Database Editor](Database-Editor#english)
+- [LAN and Remote](LAN-Remote#english)
+- [Troubleshooting](Troubleshooting#english)
+- [Building](Building#english)
+- [FAQ](FAQ#english)
