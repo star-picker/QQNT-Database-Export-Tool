@@ -171,7 +171,7 @@ def main() -> int:
             proc.wait(timeout=10)
         except subprocess.TimeoutExpired:
             proc.kill()
-        if log_file is not subprocess.DEVNULL:
+        if log_path:
             log_file.close()
 
 
