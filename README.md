@@ -67,7 +67,7 @@ ARK-1 读取已解密的 QQNT 本地数据库（`nt_msg` / `profile_info` / `gro
 
 ### 方式二：从源码运行
 
-要求 **Python 3.10+**。
+要求 **Python 3.10+**。本项目不通过 PyPI 分发，`pyproject.toml` 仅用于版本、依赖与工具链元数据。
 
 ```bash
 git clone https://github.com/star-picker/QQNT-Database-Export-Tool.git

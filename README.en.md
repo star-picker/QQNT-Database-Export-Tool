@@ -66,7 +66,7 @@ The browser opens <http://localhost:9060> automatically.
 
 ### Option 2: Run from source
 
-Requires **Python 3.10+**.
+Requires **Python 3.10+**. The project is not distributed via PyPI; `pyproject.toml` is used for version, dependency and tooling metadata only.
 
 ```bash
 git clone https://github.com/star-picker/QQNT-Database-Export-Tool.git
