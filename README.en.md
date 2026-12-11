@@ -232,6 +232,7 @@ On startup the program creates a `{QQ}_output/` export directory and a `log/` di
 ├── export_config.json     # Default export config
 ├── requirements.txt
 ├── skills/ark1/          # AI agent skill + headless helper
+├── scripts/              # maintainer scripts (wiki sync)
 └── docs/
     └── BUILD.md           # Build and release guide
 ```
@@ -249,6 +250,16 @@ pyinstaller --clean --noconfirm build.spec
 ```
 
 See [docs/BUILD.en.md](docs/BUILD.en.md) for icons, size, and GitHub Actions automation.
+
+---
+
+## Wiki
+
+Bilingual wiki sources live in [docs/wiki](docs/wiki/Home.md), covering installation, the web console, CLI, FTS, the database editor, LAN access, troubleshooting, building, the HTTP API, the data model and the AI skill.
+
+GitHub requires the first wiki page to be created in the web UI; after that, sync with:
+
+    ./scripts/publish-wiki.sh
 
 ---
 
