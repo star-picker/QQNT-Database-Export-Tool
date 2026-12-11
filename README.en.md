@@ -5,19 +5,30 @@
 > QQNT chat history export, search and database toolkit
 
 [![Release](https://img.shields.io/github/v/release/star-picker/QQNT-Database-Export-Tool?style=flat-square)](https://github.com/star-picker/QQNT-Database-Export-Tool/releases)
+[![Last commit](https://img.shields.io/github/last-commit/star-picker/QQNT-Database-Export-Tool?style=flat-square)](https://github.com/star-picker/QQNT-Database-Export-Tool/commits/main)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat-square)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776ab?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey?style=flat-square)](#quick-start)
+[![Agent Skill](https://img.shields.io/badge/Agent%20Skill-ark1-d97757?style=flat-square)](skills/ark1/SKILL.md)
+[![Stars](https://img.shields.io/github/stars/star-picker/QQNT-Database-Export-Tool?style=flat-square)](https://github.com/star-picker/QQNT-Database-Export-Tool/stargazers)
+[![Issues](https://img.shields.io/github/issues/star-picker/QQNT-Database-Export-Tool?style=flat-square)](https://github.com/star-picker/QQNT-Database-Export-Tool/issues)
+[![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-d97757?style=flat-square)](https://www.conventionalcommits.org/)
 
 ARK-1 reads decrypted QQNT local databases (`nt_msg` / `profile_info` / `group_info`) and provides chat preview, multi-format export, full-text search, database editing and LAN access.
 
 The project uses a single-file server model: `python server.py` starts the web console, HTTP API and WebSocket service together — no extra deployment required.
+
+**Tags:** `QQNT` `SQLCipher` `FTS5` `Windows` `CLI` `REST API` `WebSocket` `Agent Skill` `AGPL-3.0`
 
 ---
 
 ## Table of Contents
 
 - [Features](#features)
+- [Export Formats](#export-formats)
+- [FTS Search](#fts-search)
+- [Database Editor](#database-editor)
+- [LAN and Remote Access](#lan-and-remote-access)
 - [Quick Start](#quick-start)
   - [Option 1: Download the executable](#option-1-download-the-executable)
   - [Option 2: Run from source](#option-2-run-from-source)
@@ -26,14 +37,17 @@ The project uses a single-file server model: `python server.py` starts the web c
   - [Web console](#web-console)
   - [Command line](#command-line)
   - [HTTP API and WebSocket](#http-api-and-websocket)
+- [Tech Stack and Architecture](#tech-stack-and-architecture)
 - [Configuration](#configuration)
 - [Data and Privacy](#data-and-privacy)
+- [Data Sources and Compatibility](#data-sources-and-compatibility)
 - [Project Layout](#project-layout)
 - [Build from Source](#build-from-source)
 - [FAQ](#faq)
 - [Versioning](#versioning)
 - [Contributing](#contributing)
 - [Security](#security)
+- [Credits and References](#credits-and-references)
 - [Copyright](#copyright)
 - [License and Disclaimer](#license-and-disclaimer)
 
@@ -54,18 +68,109 @@ The project uses a single-file server model: `python server.py` starts the web c
 | **SQLCipher decryption** | Built-in `--sqlcipher` flow using `sqlcipher.exe` + `sqlite3.exe` to produce `*.decrypt.db` |
 | **Audit log** | Records remote connections, database writes and exports; disable with `--no-audit` |
 
+### Export formats
+
+| Format | Extension | Notes |
+|---|---|---|
+| Markdown | `.md` | Default; good for reading and archiving |
+| Plain text | `.txt` | Most compatible |
+| HTML | `.html` | Uses templates in `html_templates/`; keeps images/files/replies |
+| JSON | `.json` | Structured output for downstream processing |
+| CSV | `.csv` | Table output for Excel / pandas |
+| JSON custom | `.json` | Select fields with `--custom-fields` |
+| CSV custom | `.csv` | Select fields with `--custom-fields` |
+
+Modes:
+
+- `individual`: one file per conversation under `Individual/Friends` and `Individual/Groups`;
+- `timeline`: merge conversations into one timeline;
+- custom-field exports go to `Custom/Friends` and `Custom/Groups`.
+
+Output defaults to `{QQ}_output/`; override with `--location`. File names include the QQ number, nickname/remark, timestamp, with illegal characters replaced.
+
+### FTS search
+
+FTS5 is the headline feature of v1.1.0 and uses two optional indexes:
+
+- `buddy_msg_fts.decrypt.db` for private chats;
+- `group_msg_fts.decrypt.db` for groups.
+
+Without them, search falls back to scanning the main tables (slower, same results). CLI:
+
+```bash
+python server.py --fts-search "keyword" --fts-chat-type group --fts-search-limit 20
+python server.py --fts-friend on
+python server.py --fts-group on
+```
+
+The web console shows a search entry when an index is loaded. Injection/fallback is controlled by `export_config.json`:
+
+```json
+{
+  "fts_inject_friend": true,
+  "fts_inject_group": true
+}
+```
+
+The built-in default is `false` (opt-in); the bundled `export_config.json` sets both to `true`. On upgrade your existing config wins.
+
+### Database editor
+
+`/db-editor` provides:
+
+- browse every loaded database, table and column;
+- paginated data view;
+- edit cells and write back;
+- run SQL;
+- BLOB views and write-back for Hex / Base64 / Protobuf.
+
+Writes take effect immediately; there is no undo. Back up `nt_msg.decrypt.db` before editing and do not write while an export is running. See [Wiki: Database Editor](docs/wiki/Database-Editor.md).
+
+### LAN and remote access
+
+By default ARK-1 listens on localhost only. To access it from a phone or tablet:
+
+```bash
+python server.py --lan
+# same as --host 0.0.0.0 --remote-access
+```
+
+- HTTP defaults to `9060`, WebSocket to `8765`;
+- remote mode requires a token, fixed with `--auth-token` or generated at startup;
+- `/server-info` shows the tokenized URL;
+- `/vision` and `/api/vision/stream` are local-only and return 403 remotely;
+- the program does not provide HTTPS; never expose it directly. Use an HTTPS reverse proxy with extra authentication.
+
 ---
 
 ## AI / Headless usage
 
-The repository ships an agent skill (`skills/ark1/SKILL.md`) that lets an AI use ARK-1 as a read-only headless tool:
+The repository ships an **Agent Skill** (`skills/ark1/SKILL.md`) that lets an AI use ARK-1 as a read-only headless tool without opening the web UI.
 
-    python skills/ark1/scripts/ark1_headless.py --workdir /path/to/db status
-    python skills/ark1/scripts/ark1_headless.py --workdir /path/to/db groups
-    python skills/ark1/scripts/ark1_headless.py --workdir /path/to/db history --type group --id GROUP_UID --limit 20
-    python skills/ark1/scripts/ark1_headless.py --workdir /path/to/db search --chat-type group --query "keyword"
+Install into your agent's skill directory:
 
-The helper starts a local server on ephemeral ports, calls the HTTP API, prints JSON and shuts it down. Installation and safety notes: [skills/ark1/README.md](skills/ark1/README.md).
+```bash
+mkdir -p ~/.claude/skills
+ln -s "$(pwd)/skills/ark1" ~/.claude/skills/ark1
+```
+
+| Capability | Command |
+|---|---|
+| Database status | `ark1_headless.py --workdir /path/to/db status` |
+| Groups / friends | `... groups` / `... friends` |
+| Chat history | `... history --type group --id GROUP_UID --limit 20` |
+| FTS search | `... search --chat-type group --query "keyword"` |
+
+```bash
+python skills/ark1/scripts/ark1_headless.py --workdir /path/to/db status
+python skills/ark1/scripts/ark1_headless.py --workdir /path/to/db groups
+python skills/ark1/scripts/ark1_headless.py --workdir /path/to/db history --type group --id GROUP_UID --limit 20
+python skills/ark1/scripts/ark1_headless.py --workdir /path/to/db search --chat-type group --query "keyword"
+```
+
+The helper starts a local server on ephemeral ports, calls the HTTP API, prints JSON and shuts it down. Global flags (`--workdir` / `--repo` / `--log`) must come before the subcommand. It only wraps `get_db_status`, `list_groups`, `list_friends`, `get_chat_history` and `fts_search`; it does not write.
+
+Use the CLI for exports, or have the agent run `--mode individual --groups ... --format json --location /tmp/...`. Safety rules and details: [skills/ark1/SKILL.md](skills/ark1/SKILL.md) and [skills/ark1/README.md](skills/ark1/README.md).
 
 ---
 
@@ -192,15 +297,50 @@ The WebSocket listens on `8765` by default and carries chat preview, export prog
 
 ---
 
+## Tech Stack and Architecture
+
+- **Backend**: Python 3.10+, aiohttp (HTTP), websockets, blackboxprotobuf (message decoding), sqlite3.
+- **Frontend**: plain HTML / CSS / JS, no build step; Tailwind, ECharts, D3 and Font Awesome live in `lib/`.
+- **Runtime**: one `server.py` process serving the console, HTTP API, WebSocket, CLI and export tasks.
+- **Data access**: the main flow opens databases read-only; the editor uses a separate writable connection.
+- **Export**: a single `run_export_logic` pipeline with `individual` / `timeline` modes and format/field filtering.
+- **Search**: FTS5 indexes with main-table fallback; injection/fallback is configurable.
+- **Audit**: main, operations and remote-access logs, size-rotated.
+- **Privacy**: no telemetry, no upload path; all data stays local.
+
+See the [Wiki](docs/wiki/Home.md) for architecture, API and data-model details.
+
+---
+
 ## Configuration
 
 | File | Description |
 |---|---|
-| `export_config.json` | Default export format, fields, watermark, FTS switches and UI language |
+| `export_config.json` | Default export format, fields, FTS switches, UI language and name style |
 | `decrypt.config` | SQLCipher parameters (`PRAGMA key`, ...); **never commit your real key** |
 | `--workdir` | Directory for databases and output; defaults to the current directory |
 
-On startup the program creates a `{QQ}_output/` export directory and a `log/` directory (both ignored by `.gitignore`).
+On startup the program creates a `{QQ}_output/` export directory; logs go to `log/` next to the program (`arklog-*` / `arkops-*` / `arkaccess-*`, rotated at 5 MB). Neither should be committed to Git.
+
+---
+
+## Data Sources and Compatibility
+
+ARK-1 does not modify QQNT schemas; it reads known fields and degrades gracefully when a version differs.
+
+Core tables:
+
+| Database | Tables | Purpose |
+|---|---|---|
+| `nt_msg.decrypt.db` | `c2c_msg_table` / `group_msg_table` | Private / group messages |
+| `profile_info.decrypt.db` | `category_list_v2` / `buddy_list` / `profile_info_v6` | Account, friends, groups |
+| `group_info.decrypt.db` | `group_list` / `group_detail_info_ver1` / `group_member3` / `group_essence` / `group_notify_list` | Groups, members, announcements, essences, notifications |
+
+Key fields: `40021` (conversation/group UID), `40030` (group UIN, may be empty), `40020` (sender UID), `40050` (timestamp), `40800` (message protobuf).
+
+> Dissolved groups often have only `40021` with a NULL `40030`. Since v1.1.0 they are kept as `群聊(未知群号)` and remain previewable/exportable.
+
+See [Wiki: Data Model](docs/wiki/Data-Model.md) for fields and relationships.
 
 ---
 
@@ -234,7 +374,8 @@ On startup the program creates a `{QQ}_output/` export directory and a `log/` di
 ├── skills/ark1/          # AI agent skill + headless helper
 ├── scripts/              # maintainer scripts (wiki sync)
 └── docs/
-    └── BUILD.md           # Build and release guide
+    ├── BUILD.md           # Build and release guide
+    └── wiki/              # Bilingual wiki sources
 ```
 
 ---
@@ -304,6 +445,21 @@ Issues and pull requests are welcome. Please read [CONTRIBUTING.en.md](CONTRIBUT
 ## Security
 
 This tool reads local chat databases and is security-sensitive. Never disclose databases, keys, tokens or identifiable screenshots publicly. See [SECURITY.en.md](SECURITY.en.md).
+
+---
+
+## Credits and References
+
+The early framework, Protobuf definitions, decryption flow and schema references come from these projects and documents:
+
+- [Tealina28/QQNT_Export](https://github.com/Tealina28/QQNT_Export) — early application framework and Protobuf field definitions
+- [QQBackup/qq-win-db-key](https://github.com/QQBackup/qq-win-db-key) — database decryption, Protobuf definitions, schema
+- [docs.aaqwq.top](https://docs.aaqwq.top/) — QQNT decryption tutorial and `pass key` calculator
+- [QQDecrypt](https://qqbackup.github.io/QQDecrypt/) — database and field documentation
+- [SQLiteStudio](https://sqlitestudio.pl/) / [SQLite](https://www.sqlite.org/) — manual decryption flow and `sqlite3`
+- Frontend dependencies: Tailwind CSS, Apache ECharts, D3.js, Chart.js, SortableJS, Font Awesome; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+
+Thanks to [@ProudAurora](https://github.com/ProudAurora) for reporting issue #2, which led to the dissolved-group fix.
 
 ---
 
