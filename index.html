@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>QQ NT 聊天记录导出工具 - 控制面板</title>
+    <script src="/connection.js?v=7"></script>
     <link rel="icon" href="/lib/icon.ico" type="image/png">
     <script src="/lib/tailwind.min.js"></script>
     <script src="/lib/Sortable.min.js"></script>
@@ -39,27 +40,40 @@
         .chat-bubble { max-width: 80%; word-break: break-word; }
         .chat-bubble-self { background-color: var(--self-msg-bg); }
         .chat-bubble-other { background-color: var(--other-msg-bg); }
-        .system-message { color: #aaa; font-style: italic; }
+        .system-message { color: #d1d5db; }
+        /* v15.0.8: FTS 注入消息气泡角标 */
+        .fts-data-badge {
+            display: inline-block; margin-bottom: 4px;
+            font-size: 10px; font-weight: 700; color: #fff;
+            background: linear-gradient(135deg, #f97316, #ea580c);
+            padding: 2px 6px; border-radius: 4px; letter-spacing: 0.5px;
+        }
         .status-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 8px; }
         .status-connected { background-color: #28a745; }
         .status-disconnected { background-color: #dc3545; }
         
-        .toggle-label {
-            width: 44px; height: 24px; border-radius: 9999px; position: relative;
-            transition: background-color 0.2s, border-color 0.2s, box-shadow 0.2s;
-            cursor: pointer; background-color: #4a5568;
-            border: 2px solid #4a5568;
+        .toggle-switch {
+            position: relative; display: inline-flex; align-items: center;
+            width: 48px; height: 24px; cursor: pointer; flex-shrink: 0;
         }
-        .toggle-label::after {
-            content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px;
-            border-radius: 9999px; background-color: white; transition: transform 0.2s;
+        .toggle-switch input { display: none; }
+        .toggle-slider {
+            position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            background-color: #4a5568; border-radius: 24px;
+            transition: background-color 0.25s, box-shadow 0.25s;
         }
-        .toggle-checkbox:checked + .toggle-label {
+        .toggle-slider::before {
+            content: ''; position: absolute; top: 3px; left: 3px;
+            width: 18px; height: 18px; background-color: white;
+            border-radius: 50%; transition: left 0.25s;
+        }
+        .toggle-switch input:checked + .toggle-slider {
             background-color: var(--primary-color);
-            border-color: var(--primary-color);
-            box-shadow: 0 0 8px rgba(0, 123, 255, 0.6);
+            box-shadow: 0 0 8px rgba(0, 123, 255, 0.5);
         }
-        .toggle-checkbox:checked + .toggle-label::after { transform: translateX(20px); }
+        .toggle-switch input:checked + .toggle-slider::before {
+            left: 27px;
+        }
 
         .tab-btn.active { background-color: var(--primary-color); color: white; }
         .tab-btn { background-color: #4a5568; }
@@ -107,6 +121,7 @@
         .dropdown:hover .dropdown-content { display: block; }
 
         #field-filter-tags button.active { background-color: var(--primary-color); }
+
     </style>
 </head>
 <body class="overflow-hidden">
@@ -151,6 +166,10 @@
                         <div class="flex items-center space-x-2 text-sm ml-4">
                             <span id="status-dot" class="status-dot status-disconnected"></span>
                             <span id="connection-status">未连接</span>
+                            <button id="clear-cache-btn" title="清理本机保存的服务器地址/token（解决'未连接'故障）"
+                                    class="ml-2 px-2 py-0.5 text-xs bg-gray-700 hover:bg-gray-600 text-gray-300 rounded border border-gray-600">
+                                清理缓存
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -209,11 +228,17 @@
                     </div>
                 </div>
 
-                <div class="border-t border-gray-700 pt-4">
+                <div id="advanced-features-section" class="border-t border-gray-700 pt-4">
                      <h3 class="font-semibold mb-2">4. 高级功能</h3>
                      <button id="raw-export-btn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-4 rounded-md transition duration-300">
                         高级数据导出 (选择表/列)
                     </button>
+                    <button id="open-db-editor-btn" class="block w-full mt-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-4 rounded-md transition duration-300 text-center">
+                        高级数据编辑器 (SQL)
+                    </button>
+                    <a id="server-info-link" href="/server-info" target="_blank" class="block w-full mt-3 bg-cyan-600 hover:bg-cyan-700 text-white font-bold py-2 px-4 rounded-md transition duration-300 text-center">
+                        🌐 跨设备连接信息
+                    </a>
                 </div>
 
             </div>
@@ -225,6 +250,10 @@
                     </button>
                     <p class="text-xs text-gray-400 mt-2">
                         工作目录: <code id="workdir-path" class="bg-gray-700 px-1 rounded">...</code>
+                    </p>
+                    <!-- v13.5+: 数据库加载状态 -->
+                    <p class="text-xs text-gray-400 mt-1" id="db-status-line" title="">
+                        🗂️ 数据库: <span class="text-yellow-300" id="db-required-count">3</span> 必需 + <span class="text-cyan-300" id="db-optional-count">0</span> 可选
                     </p>
                 </div>
                 <div>
@@ -275,7 +304,7 @@
                 <h3 class="text-xl font-bold">高级数据导出</h3>
                 <button id="close-raw-modal-btn" class="text-gray-400 hover:text-white text-2xl">&times;</button>
             </div>
-            <div class="p-4 flex-grow overflow-hidden grid grid-cols-2 gap-4">
+            <div class="p-4 flex-grow min-h-0 overflow-hidden grid grid-cols-2 gap-4">
                 <!-- Left: Controls -->
                 <div class="flex flex-col space-y-4">
                     <div>
@@ -297,21 +326,21 @@
                     </div>
                      <div class="flex items-center justify-between option-item p-2 rounded-md">
                         <label for="raw-parse-protobuf" class="text-gray-300 cursor-pointer text-sm">解析Protobuf字段 (否则输出Base64)</label>
-                        <div class="relative flex-shrink-0">
-                            <input type="checkbox" id="raw-parse-protobuf" checked class="toggle-checkbox sr-only"/>
-                            <label for="raw-parse-protobuf" class="toggle-label"></label>
-                        </div>
+                        <label class="toggle-switch" for="raw-parse-protobuf">
+                            <input type="checkbox" id="raw-parse-protobuf" checked>
+                            <span class="toggle-slider"></span>
+                        </label>
                     </div>
                 </div>
                 <!-- Right: Field Selection -->
-                <div class="flex flex-col overflow-hidden">
+                <div class="flex flex-col overflow-hidden min-h-0">
                     <h4 class="font-semibold mb-2 text-sm text-gray-300">4. 选择要导出的列 (可拖动)</h4>
-                    <div class="grid grid-cols-2 gap-2 h-full overflow-hidden">
-                        <div class="flex flex-col h-full">
+                    <div class="grid grid-cols-2 gap-2 flex-1 min-h-0 overflow-hidden">
+                        <div class="flex flex-col min-h-0">
                              <h5 class="text-center text-xs text-gray-400 mb-1">可用列</h5>
                             <div id="raw-available-fields-container" class="flex-grow overflow-y-auto bg-gray-900 p-2 rounded border border-gray-700 flex flex-wrap content-start"></div>
                         </div>
-                         <div class="flex flex-col h-full">
+                         <div class="flex flex-col min-h-0">
                              <h5 class="text-center text-xs text-gray-400 mb-1">已选列</h5>
                             <div id="raw-selected-fields-container" class="flex-grow overflow-y-auto bg-gray-900 p-2 rounded border border-gray-700 flex flex-wrap content-start"></div>
                         </div>
@@ -328,6 +357,30 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', () => {
+    // 让「🌐 跨设备连接信息」链接携带当前连接参数（server/token/http_port），
+    // 避免远程设备跳转后 server-info 拿不到 token
+    (function() {
+        const link = document.getElementById('server-info-link');
+        if (!link) return;
+        const cfg = window.ARK1_CONFIG || {};
+        try {
+            const url = new URL(link.href, window.location.origin);
+            const cur = new URL(window.location.href);
+            if (cfg.authToken && !url.searchParams.get('token')) {
+                url.searchParams.set('token', cfg.authToken);
+            }
+            if (cfg.serverHost && !url.searchParams.get('server')) {
+                url.searchParams.set('server', cfg.serverHost);
+            }
+            const httpPort = cur.searchParams.get('http_port');
+            if (httpPort && !url.searchParams.get('http_port')) {
+                url.searchParams.set('http_port', httpPort);
+            }
+            url.searchParams.set('v', '6');
+            link.href = url.pathname + '?' + url.searchParams.toString();
+        } catch (e) { /* keep default href */ }
+    })();
+
     // Hoisted variable declarations
     let ws;
     let myUid = '';
@@ -358,6 +411,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // DOM Elements
     const statusDot = document.getElementById('status-dot');
     const connectionStatus = document.getElementById('connection-status');
+    const clearCacheBtn = document.getElementById('clear-cache-btn');
     const contactList = document.getElementById('contact-list');
     const chatTitle = document.getElementById('chat-title');
     const chatMessages = document.getElementById('chat-messages');
@@ -432,11 +486,28 @@ document.addEventListener('DOMContentLoaded', () => {
                 myUid = data.my_uid;
                 friendData = data.friends;
                 groupData = data.groups;
-                currentConfig = data.config;
+                // v15.0.3 修复：不要用 initial_data 的 config 覆盖 fetchInitialState 已读取的 config
+                // 根因：之前 currentConfig = data.config 会无条件覆盖
+                //       当用户刚改了 export_config.json 时：
+                //         1) fetchInitialState 先拉 get_state（新鲜）
+                //         2) WS 连上后 initial_data 到达（可能也是新值，但若 server 缓存没刷新就还是旧值）
+                //       现在：使用 data.config_mtime 与 _lastConfigMtime 比较
+                //         - 新于已有值 → 用 initial_data 的（覆盖）
+                //         - 旧于或等于已有值 → 保留 fetchInitialState 的（不覆盖）
+                const initialMtime = Number(data.config_mtime || 0);
+                if (initialMtime === 0 || initialMtime >= _lastConfigMtime) {
+                    // 正常情况：initial_data 是最新或无 mtime 信息
+                    currentConfig = data.config;
+                    _lastConfigMtime = initialMtime;
+                    _lastConfigSnapshot = JSON.stringify(currentConfig);
+                }
+                // 否则保留 fetchInitialState 已经读到的更新值（不覆盖）
                 workdirPath.textContent = data.workdir;
                 renderCurrentView();
                 renderExportOptions();
                 logMessage('初始数据加载完毕。');
+                // v13.5+: 拉取服务器信息更新数据库状态行
+                fetchServerInfoForStatus();
                 break;
             case 'db_fields':
                 availableDbFields = data.fields;
@@ -472,30 +543,95 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function connect() {
-        ws = new WebSocket('ws://localhost:8765');
-        ws.onopen = () => {
-            console.log('WebSocket connected');
-            updateConnectionStatus(true);
-            logMessage('连接服务器成功！正在请求初始数据...');
-            ws.send(JSON.stringify({ command: 'get_initial_data' }));
-            ws.send(JSON.stringify({ command: 'get_db_fields' }));
-            messagePromise = {};
+        const cfg = window.ARK1_CONFIG || {};
+        const wsURL = cfg.wsURL || 'ws://localhost:8765';
+        const token = cfg.authToken || '';
+        console.log('[WebSocket] 连接到:', wsURL, token ? '(已设置 token)' : '(无 token)');
+
+        const myWs = new WebSocket(wsURL);
+        ws = myWs;
+        let authState = token ? 'pending' : 'authenticated';
+
+        myWs.onopen = () => {
+            if (authState === 'pending') {
+                myWs.send(JSON.stringify({ token: token }));
+            } else {
+                if (myWs === ws) updateConnectionStatus(true);
+                logMessage('连接服务器成功！正在请求初始数据...');
+                myWs.send(JSON.stringify({ command: 'get_initial_data' }));
+                myWs.send(JSON.stringify({ command: 'get_db_fields' }));
+                messagePromise = {};
+                authState = 'done';
+            }
         };
-        ws.onmessage = (event) => handleServerMessage(JSON.parse(event.data));
-        ws.onclose = () => {
-            console.log('WebSocket disconnected. Reconnecting...');
+        myWs.onmessage = (event) => {
+            if (myWs !== ws) return;
+            try {
+                const msg = JSON.parse(event.data);
+                if (msg.type === 'auth_error') {
+                    authState = 'failed';
+                    updateConnectionStatus(false);
+                    logMessage('认证失败: ' + (msg.message || '令牌无效'), 'error');
+                    if (window.ARK1_CONFIG && window.ARK1_CONFIG.clearServer) {
+                        window.ARK1_CONFIG.clearServer();
+                    }
+                    if (window.ARK1_CONFIG && window.ARK1_CONFIG.showAuthErrorBanner) {
+                        window.ARK1_CONFIG.showAuthErrorBanner(msg.message || '访问令牌已过期或不匹配');
+                    }
+                    return;
+                }
+                if (msg.type === 'auth_success') {
+                    authState = 'done';
+                    updateConnectionStatus(true);
+                    logMessage('连接服务器成功！正在请求初始数据...');
+                    myWs.send(JSON.stringify({ command: 'get_initial_data' }));
+                    myWs.send(JSON.stringify({ command: 'get_db_fields' }));
+                    messagePromise = {};
+                    return;
+                }
+                handleServerMessage(msg);
+            } catch (e) {
+                console.error('消息解析失败:', e);
+            }
+        };
+        myWs.onclose = (e) => {
+            if (myWs !== ws) return;
+            if (authState === 'failed') {
+                updateConnectionStatus(false);
+                return;
+            }
             updateConnectionStatus(false);
             logMessage('与服务器断开连接。正在尝试重新连接...', 'error');
             setTimeout(connect, 3000);
         };
-        ws.onerror = (error) => {
+        myWs.onerror = (error) => {
             console.error('WebSocket error:', error);
-            updateConnectionStatus(false);
-            logMessage('WebSocket连接出错。请确保服务器已启动。', 'error');
-            ws.close();
+            myWs.close();
         };
     }
-    
+
+    // v13.5+: 拉取 server_info 更新数据库状态行
+    async function fetchServerInfoForStatus() {
+        try {
+            const token = (window.ARK1_CONFIG && window.ARK1_CONFIG.authToken) || '';
+            const tokenParam = token ? '&token=' + encodeURIComponent(token) : '';
+            const res = await fetch('/api?command=server_info' + tokenParam);
+            const data = await res.json();
+            if (data.status !== 'success') return;
+            const optDbs = data.data.optional_databases || {};
+            const loaded = Object.keys(optDbs).filter(k => optDbs[k] === 'loaded');
+            const total = Object.keys(optDbs).length;
+            const reqCount = (data.data.required_databases || []).length || 3;
+            document.getElementById('db-required-count').textContent = reqCount;
+            document.getElementById('db-optional-count').textContent = loaded.length;
+            const tip = `已加载: ${loaded.join(', ') || '无'}\n未加载: ${Object.keys(optDbs).filter(k => optDbs[k] === 'missing').join(', ')}\n(共 ${total} 个可选数据库)`;
+            document.getElementById('db-status-line').setAttribute('title', tip);
+        } catch (e) {
+            // 静默失败 - 状态行仅是装饰性
+            console.warn('fetchServerInfoForStatus failed:', e);
+        }
+    }
+
     function renderCurrentView() {
         const filter = searchInput.value;
         expandAllBtn.classList.toggle('hidden', currentView !== 'friends');
@@ -629,7 +765,19 @@ document.addEventListener('DOMContentLoaded', () => {
         analyzeButton.className = 'text-xs bg-purple-600 hover:bg-purple-500 px-2 py-1 rounded-md';
         analyzeButton.onclick = (e) => {
             e.stopPropagation();
-            const url = `/ark-invest?type=${type}&id=${id}`;
+            // 远程设备上必须带 server/token/http_port 参数
+            const cfg = window.ARK1_CONFIG || {};
+            const params = [`type=${encodeURIComponent(type)}`, `id=${encodeURIComponent(id)}`];
+            if (cfg.serverHost) params.push(`server=${encodeURIComponent(cfg.serverHost)}`);
+            if (cfg.authToken) params.push(`token=${encodeURIComponent(cfg.authToken)}`);
+            if (cfg.httpBase) {
+                try {
+                    const u = new URL(cfg.httpBase);
+                    if (u.port) params.push(`http_port=${encodeURIComponent(u.port)}`);
+                } catch (ex) {}
+            }
+            params.push('v=5');
+            const url = `/ark-invest?${params.join('&')}`;
             window.open(url, '_blank');
         };
         buttonsDiv.appendChild(analyzeButton);
@@ -696,17 +844,24 @@ document.addEventListener('DOMContentLoaded', () => {
     function createMessageNode(msg) {
         const msgContainer = document.createElement('div');
         msgContainer.dataset.ts = msg.ts;
-        msgContainer.dataset.text = msg.text.toLowerCase();
-        
+        // v13.9-fix: 防御性 null check（部分兜底消息 text 可能为空）
+        const safeText = msg.text == null ? '' : String(msg.text);
+        msgContainer.dataset.text = safeText.toLowerCase();
+
         if(msg.is_system_tip) {
             msgContainer.className = 'flex justify-center my-2';
-            msgContainer.innerHTML = `<div class="system-message text-center text-sm bg-gray-700 px-3 py-1 rounded-full">${msg.text}</div>`;
+            msgContainer.innerHTML = `<div class="system-message text-center text-sm bg-gray-700 px-3 py-1 rounded-full inline-block">${escapeHtml(safeText)}</div>`;
         } else {
             const isSelf = msg.s_uid === myUid;
             msgContainer.className = `flex ${isSelf ? 'justify-end' : 'justify-start'}`;
             const bubble = document.createElement('div');
-            bubble.className = `chat-bubble p-3 rounded-lg ${isSelf ? 'chat-bubble-self' : 'chat-bubble-other'}`;
-            
+            // v15.0.8: FTS 注入消息加橙色边框 + 角标
+            const ftsBadge = msg.is_fts_data ? '<span class="fts-data-badge">FTS DATA</span>' : '';
+            const bubbleClass = msg.is_fts_data
+                ? 'chat-bubble p-3 rounded-lg border border-orange-500 ' + (isSelf ? 'chat-bubble-self' : 'chat-bubble-other')
+                : `chat-bubble p-3 rounded-lg ${isSelf ? 'chat-bubble-self' : 'chat-bubble-other'}`;
+            bubble.className = bubbleClass;
+
             const title = msg.title || 'Member';
             const level = (msg.level !== null && msg.level !== undefined) ? msg.level : 'NULL';
             const groupTagsHTML = !isSelf && activeChat.type === 'group' ? `
@@ -720,14 +875,47 @@ document.addEventListener('DOMContentLoaded', () => {
                     ${groupTagsHTML}
                 </div>` : '';
 
+            // v13.5+: 联动 files_in_chat.db 显示附件信息
+            let attachmentsHTML = '';
+            if (msg.attachments && msg.attachments.length) {
+                const fileLines = msg.attachments.map(a => {
+                    const name = a.name || a.file_name || '文件';
+                    const size = humanSize(a.size || 0);
+                    const typeLabel = a.file_type_label || a.file_type_text || '';
+                    return `<div class="flex items-center gap-1 text-xs text-cyan-300 mt-1"><span>📎</span><span>${escapeHtml(name)}${typeLabel ? ' [' + escapeHtml(typeLabel) + ']' : ''}${size ? ' (' + size + ')' : ''}</span></div>`;
+                }).join('');
+                attachmentsHTML = `<div class="mt-1">${fileLines}</div>`;
+            }
+
             bubble.innerHTML = `
+                ${ftsBadge}
                 ${senderHTML}
-                <div class="text-sm message-text-content">${msg.text}</div>
+                <div class="text-sm message-text-content">${escapeHtml(safeText)}</div>
+                ${attachmentsHTML}
                 <div class="text-xs text-gray-300 mt-1 text-right">${new Date(msg.ts * 1000).toLocaleString()}</div>
             `;
             msgContainer.appendChild(bubble);
         }
         return msgContainer;
+    }
+
+    function humanSize(n) {
+        try { n = Number(n); } catch (e) { return ''; }
+        if (!n || n <= 0) return '';
+        const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+        let i = 0;
+        while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+        return (i === 0 ? n : n.toFixed(1)) + units[i];
+    }
+
+    function escapeHtml(s) {
+        if (s == null) return '';
+        return String(s)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
     }
 
     function renderChatHistoryChunk(data) {
@@ -767,8 +955,8 @@ document.addEventListener('DOMContentLoaded', () => {
              <div class="flex items-center justify-between option-item p-2 rounded-md">
                 <label for="cfg-export_format" class="text-gray-300 text-sm">导出格式</label>
                 <select id="cfg-export_format" class="config-item bg-gray-700 border border-gray-600 rounded-md px-2 py-1 text-sm">
-                    <option value="txt">纯文本 (.txt)</option> 
-                    <option value="md">Markdown (.md)</option> 
+                    <option value="txt">纯文本 (.txt)</option>
+                    <option value="md">Markdown (.md)</option>
                     <option value="html">网页文件 (.html)</option>
                     <option value="json-custom">自定义 JSON...</option>
                     <option value="csv-custom">自定义 CSV...</option>
@@ -783,11 +971,35 @@ document.addEventListener('DOMContentLoaded', () => {
             ${createToggleOption('add_file_header', '在文件顶部添加摘要头')}
             ${createToggleOption('parse_protobuf_fields', '解析消息内容字段 (对JSON/CSV有效)', true)}
             ${createToggleOption('create_group_dirs', '按好友分组创建子目录', true, 'friends')}
+            ${ftsInjectTogglesHTML()}
         `;
         document.querySelectorAll('.config-item').forEach(el => {
             const key = el.id.replace('cfg-', '');
-            if (el.type === 'checkbox') el.checked = currentConfig[key] === undefined ? el.hasAttribute('checked') : currentConfig[key];
-            else el.value = currentConfig[key] || 'md';
+            if (el.type === 'checkbox') {
+                el.checked = currentConfig[key] === undefined ? el.hasAttribute('checked') : currentConfig[key];
+            } else {
+                // v15.0.2 修复：selects（特别是 cfg-export_format）必须读 currentConfig 的真实值
+                // - 修复前：currentConfig[key] || 'md' 会强制把未配置项目设成 'md'
+                // - 修复后：currentConfig[key] 存在时使用它，不存在时仅对该 key 使用合理默认
+                let val = currentConfig[key];
+                if (val === undefined || val === null || val === '') {
+                    val = (key === 'export_format') ? 'md' : '';
+                }
+                // v15.0.6 修复：当 val 不在 <option> 列表里时（用户手动改了 config 文件），
+                // 浏览器 <select> 会静默不显示任何 option → 用户看到"空白下拉框"
+                // 解决：动态插入一个临时 option（标 selected + 提示"自定义"）
+                if (el.tagName === 'SELECT' && val !== '') {
+                    const hasOption = Array.from(el.options).some(opt => opt.value === val);
+                    if (!hasOption) {
+                        const customOpt = document.createElement('option');
+                        customOpt.value = val;
+                        customOpt.textContent = `${val} (自定义)`;
+                        customOpt.setAttribute('data-custom', '1');
+                        el.appendChild(customOpt);
+                    }
+                }
+                el.value = val;
+            }
             el.addEventListener('change', updateConfig);
         });
         document.getElementById('cfg-export_format').addEventListener('change', handleFormatChange);
@@ -798,11 +1010,35 @@ document.addEventListener('DOMContentLoaded', () => {
         return `
             <div class="option-item flex justify-between items-center p-2 rounded-md ${visibilityClass}" id="container-${key}">
                 <label for="cfg-${key}" class="text-gray-300 cursor-pointer text-sm">${label}</label>
-                <div class="relative flex-shrink-0">
-                    <input type="checkbox" id="cfg-${key}" ${defaultChecked ? 'checked' : ''} class="config-item toggle-checkbox sr-only"/>
-                    <label for="cfg-${key}" class="toggle-label"></label>
-                </div>
+                <label class="toggle-switch" for="cfg-${key}">
+                    <input type="checkbox" id="cfg-${key}" ${defaultChecked ? 'checked' : ''} class="config-item">
+                    <span class="toggle-slider"></span>
+                </label>
             </div>`;
+    }
+
+    // v15.0.8: FTS 注入开关 — 仅在对应 FTS DB 已加载时显示
+    // db_status 来自 server.get_state.db_status {name: 'loaded'|'missing'|'corrupted'}
+    function ftsInjectTogglesHTML() {
+        const dbStatus = (window.ARK1_STATE && window.ARK1_STATE.db_status) || {};
+        const friendLoaded = dbStatus['buddy_msg_fts.decrypt.db'] === 'loaded';
+        const groupLoaded  = dbStatus['group_msg_fts.decrypt.db'] === 'loaded';
+        let html = '<div class="text-xs text-gray-500 px-2 pt-2 pb-1">FTS 全文索引（可选，缺失时禁用）</div>';
+        if (friendLoaded) {
+            html += createToggleOption('fts_inject_friend', '将 FTS 私聊消息塞进聊天记录 (buddy_msg_fts)');
+        } else {
+            html += `<div class="option-item flex justify-between items-center p-2 rounded-md opacity-50 cursor-not-allowed" id="container-fts_inject_friend">
+                <label class="text-gray-500 text-sm">将 FTS 私聊消息塞进聊天记录 (buddy_msg_fts) — DB 未加载</label>
+            </div>`;
+        }
+        if (groupLoaded) {
+            html += createToggleOption('fts_inject_group', '将 FTS 群聊消息塞进聊天记录 (group_msg_fts)');
+        } else {
+            html += `<div class="option-item flex justify-between items-center p-2 rounded-md opacity-50 cursor-not-allowed" id="container-fts_inject_group">
+                <label class="text-gray-500 text-sm">将 FTS 群聊消息塞进聊天记录 (group_msg_fts) — DB 未加载</label>
+            </div>`;
+        }
+        return html;
     }
 
     function updateConfig(event) {
@@ -971,10 +1207,67 @@ document.addEventListener('DOMContentLoaded', () => {
         toggleGroupDirOption();
     });
     openAnalyzerBtn.addEventListener('click', () => {
-        window.open('/ark-invest', '_blank');
+        // 远程设备上必须带 server/token/http_port 参数，本机可以直接打开
+        const cfg = window.ARK1_CONFIG || {};
+        const sep = '?';
+        const params = [];
+        if (cfg.serverHost) params.push(`server=${encodeURIComponent(cfg.serverHost)}`);
+        if (cfg.authToken) params.push(`token=${encodeURIComponent(cfg.authToken)}`);
+        if (cfg.httpBase) {
+            try {
+                const u = new URL(cfg.httpBase);
+                if (u.port) params.push(`http_port=${encodeURIComponent(u.port)}`);
+            } catch (e) {}
+        }
+        params.push('v=5');
+        const qs = params.length ? sep + params.join('&') : '';
+        window.open('/ark-invest' + qs, '_blank');
     });
+    // 高级数据编辑器跳转（必须带 token，否则远程设备连接不上）
+    const openDbEditorBtn = document.getElementById('open-db-editor-btn');
+    if (openDbEditorBtn) {
+        openDbEditorBtn.addEventListener('click', () => {
+            const cfg = window.ARK1_CONFIG || {};
+            const params = [];
+            if (cfg.serverHost) params.push(`server=${encodeURIComponent(cfg.serverHost)}`);
+            if (cfg.authToken) params.push(`token=${encodeURIComponent(cfg.authToken)}`);
+            if (cfg.httpBase) {
+                try {
+                    const u = new URL(cfg.httpBase);
+                    if (u.port) params.push(`http_port=${encodeURIComponent(u.port)}`);
+                } catch (e) {}
+            }
+            params.push('v=4');
+            const qs = params.length ? '?' + params.join('&') : '';
+            window.open('/db-editor' + qs, '_blank');
+        });
+    }
     expandAllBtn.addEventListener('click', () => document.querySelectorAll('.friend-group-details').forEach(d => d.open = true));
     collapseAllBtn.addEventListener('click', () => document.querySelectorAll('.friend-group-details').forEach(d => d.open = false));
+
+    // 清理 localStorage 缓存按钮：解决"未连接"故障（localStorage 残留旧 LAN IP / token）
+    if (clearCacheBtn) {
+        clearCacheBtn.addEventListener('click', () => {
+            if (!confirm('确认清理本机保存的服务器地址、token、HTTP 端口等本地配置？\n\n点击确定后页面将自动重新加载，使用当前访问地址重新连接。')) return;
+            try {
+                // 清理所有 ark1_* 键（兼容未来扩展）
+                const keysToRemove = [];
+                for (let i = 0; i < localStorage.length; i++) {
+                    const k = localStorage.key(i);
+                    if (k && k.startsWith('ark1_')) keysToRemove.push(k);
+                }
+                keysToRemove.forEach(k => localStorage.removeItem(k));
+                console.log('[ARK1] 已清理 localStorage 键:', keysToRemove);
+                // 关闭 WebSocket 重连（避免用旧 token 重连）
+                if (window.ARK1_CONFIG && window.ARK1_CONFIG.clearServer) window.ARK1_CONFIG.clearServer();
+                if (ws) try { ws.close(); } catch (e) {}
+                // 重新加载页面（带 ?reset=1 触发 connection.js 二次清理保险）
+                location.href = location.pathname + '?reset=1';
+            } catch (e) {
+                alert('清理失败: ' + e.message + '\n请改用 Ctrl+Shift+R 硬刷新浏览器。');
+            }
+        });
+    }
     selectAllGroupsBtn.addEventListener('click', () => {
         const allGroupCheckboxes = document.querySelectorAll('.contact-checkbox[data-type="group"]');
         if (allGroupCheckboxes.length === 0) return;
@@ -1112,6 +1405,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 });
             }
         }
+        // v13.8: DB 切换时，向服务器请求 per-DB 列描述，确保字段描述与当前 DB 匹配
+        if (selectedDb && typeof ws !== 'undefined' && ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ command: 'get_db_fields', db: selectedDb }));
+        }
     }
 
     rawDbSelect.addEventListener('change', populateRawTableSelect);
@@ -1140,7 +1437,166 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
 
-    connect();
+    /* === v15.0.2: 实时状态轮询（配置 / DB 状态）===
+       - 解决：刚打开 index.html 时 cfg-export_format 显示默认 'md' 而非配置文件里的 'txt'
+       - 解决：config 文件被外部修改时 UI 不更新
+       - 解决：DB 状态行（必需/可选计数）长期不刷新
+       - 实现：get_state 端点每 3 秒拉一次，含 config_mtime / db_status / server / workdir
+       - 变更检测：仅在 mtime 变化时才 re-render 控件（避免打断用户正在编辑的输入） */
+    let _lastConfigMtime = 0;
+    let _lastConfigSnapshot = '';  // JSON.stringify(currentConfig) 检测值变更
+    let _statePollTimer = null;
+    const STATE_POLL_INTERVAL_MS = 3000;
+    let _configFlashTimer = null;
+
+    function _setStateIndicator(text, kind) {
+        // 可选：显示一个 "config 已同步" 的瞬时提示
+        let el = document.getElementById('state-poll-indicator');
+        if (!el) {
+            // 第一次调用时创建
+            el = document.createElement('div');
+            el.id = 'state-poll-indicator';
+            el.style.cssText = 'position:fixed;bottom:12px;right:12px;padding:4px 10px;border-radius:4px;font-size:11px;z-index:9999;opacity:0;transition:opacity .3s;pointer-events:none;';
+            document.body.appendChild(el);
+        }
+        el.textContent = text;
+        el.style.background = kind === 'ok' ? 'rgba(16,185,129,.85)' :
+                             kind === 'warn' ? 'rgba(245,158,11,.85)' :
+                             'rgba(239,68,68,.85)';
+        el.style.color = '#fff';
+        el.style.opacity = '1';
+        clearTimeout(_configFlashTimer);
+        _configFlashTimer = setTimeout(() => { el.style.opacity = '0'; }, 1500);
+    }
+
+    async function fetchInitialState() {
+        /* 页面打开时（WebSocket 连接前）先拉一次 /api?command=get_state，
+           解决：renderExportOptions 早于 initial_data 到达时使用空 currentConfig 导致默认值错误 */
+        try {
+            const token = (window.ARK1_CONFIG && window.ARK1_CONFIG.authToken) || '';
+            const tokenParam = token ? '&token=' + encodeURIComponent(token) : '';
+            const res = await fetch('/api?command=get_state' + tokenParam, { cache: 'no-store' });
+            const data = await res.json();
+            if (data && data.status === 'success' && data.data) {
+                applyStateFromServer(data.data, /* initial */ true);
+            }
+        } catch (e) {
+            console.warn('[get_state] initial fetch failed:', e);
+        }
+    }
+
+    function applyStateFromServer(state, isInitial) {
+        /* 把 server get_state 响应应用到 currentConfig + UI（不打断用户输入） */
+        if (!state) return;
+        // v15.0.8: 全局暴露 db_status，供 FTS 注入开关显示/隐藏
+        window.ARK1_STATE = { ...(window.ARK1_STATE || {}), db_status: state.db_status || {} };
+        // 1) config：mtime 检测
+        const newMtime = Number(state.config_mtime || 0);
+        const cfgChanged = newMtime !== _lastConfigMtime && _lastConfigMtime > 0;
+        if (isInitial || cfgChanged) {
+            const newCfg = state.config || {};
+            const newSnap = JSON.stringify(newCfg);
+            if (isInitial || newSnap !== _lastConfigSnapshot) {
+                _lastConfigSnapshot = newSnap;
+                // 合并：保留用户在 UI 上未保存的更改（避免覆盖正在编辑的输入）
+                if (!isInitial) {
+                    // 仅在用户当前没有打开导出选项弹窗时才全量覆盖
+                    const exportPanel = document.getElementById('export-options-container');
+                    const exportPanelVisible = exportPanel && exportPanel.offsetParent !== null;
+                    if (!exportPanelVisible) {
+                        currentConfig = { ...newCfg };
+                        if (typeof renderExportOptions === 'function') renderExportOptions();
+                    } else {
+                        // 弹窗已打开：只更新后台 currentConfig，不 re-render（避免打断用户）
+                        currentConfig = { ...newCfg };
+                        _setStateIndicator('配置已更新（弹窗关闭后生效）', 'warn');
+                    }
+                } else {
+                    currentConfig = { ...newCfg };
+                    if (typeof renderExportOptions === 'function') renderExportOptions();
+                }
+            }
+            _lastConfigMtime = newMtime;
+        }
+        // 2) DB 状态：始终更新（无副作用）
+        // v15.0.5: 同时传 db_summary 让 applyDbStatus 用 server 算好的计数
+        if (state.db_status || state.db_summary) applyDbStatus(state.db_status, state.db_summary);
+        // 3) workdir：仅在初始或不同步时更新
+        if (state.workdir) {
+            const wd = document.getElementById('workdir-path');
+            if (wd && (isInitial || wd.textContent !== state.workdir)) {
+                wd.textContent = state.workdir;
+            }
+        }
+        // 4) server.uptime 显示（如果页面有位置）
+        const su = state.server || {};
+        if (su.version) {
+            const verEl = document.getElementById('server-version-display');
+            if (verEl) verEl.textContent = 'v' + su.version;
+        }
+    }
+
+    function applyDbStatus(dbStatus, dbSummary) {
+        /* v15.0.5: 优先用 server 给的 db_summary 渲染必需/可选计数（不再用文件名后缀判断）
+         * - dbSummary: server.get_state.db_summary 字段，含 required_total/required_loaded/optional_total/optional_loaded
+         * - dbStatus: 兼容旧逻辑，{name: 'loaded'|'missing'|'corrupted'}
+         */
+        if (!dbStatus && !dbSummary) return;
+        const loaded = Object.entries(dbStatus || {}).filter(([_, s]) => s === 'loaded').map(([n]) => n);
+        const missing = Object.entries(dbStatus || {}).filter(([_, s]) => s === 'missing').map(([n]) => n);
+        const corrupted = Object.entries(dbStatus || {}).filter(([_, s]) => s === 'corrupted').map(([n]) => n);
+        const reqEl = document.getElementById('db-required-count');
+        const optEl = document.getElementById('db-optional-count');
+        if (dbSummary && typeof dbSummary === 'object') {
+            // v15.0.5: 优先用 server 计算好的 summary（绝对准确）
+            if (reqEl) reqEl.textContent = dbSummary.required_loaded;
+            if (optEl) optEl.textContent = dbSummary.optional_loaded;
+        } else {
+            // 兼容 fallback：用 _OPTIONAL_DB_FILES 白名单（前端硬编码）分类
+            const OPTIONAL = ['emoji.decrypt.db', 'collection.decrypt.db', 'files_in_chat.decrypt.db', 'rich_media.decrypt.db'];
+            const names = Object.keys(dbStatus || {});
+            const required = names.filter(n => !OPTIONAL.includes(n));
+            const optional = names.filter(n => OPTIONAL.includes(n));
+            const optLoaded = optional.filter(n => dbStatus[n] === 'loaded').length;
+            if (reqEl) reqEl.textContent = required.filter(n => dbStatus[n] === 'loaded').length;
+            if (optEl) optEl.textContent = optLoaded;
+        }
+        const lineEl = document.getElementById('db-status-line');
+        if (lineEl) {
+            const tip = [
+                `已加载: ${loaded.join(', ') || '无'}`,
+                missing.length ? `未加载: ${missing.join(', ')}` : null,
+                corrupted.length ? `损坏: ${corrupted.join(', ')}` : null,
+            ].filter(Boolean).join('\n');
+            lineEl.setAttribute('title', tip);
+        }
+    }
+
+    async function pollStateOnce() {
+        try {
+            const token = (window.ARK1_CONFIG && window.ARK1_CONFIG.authToken) || '';
+            const tokenParam = token ? '&token=' + encodeURIComponent(token) : '';
+            const res = await fetch('/api?command=get_state' + tokenParam, { cache: 'no-store' });
+            const data = await res.json();
+            if (data && data.status === 'success' && data.data) {
+                applyStateFromServer(data.data, /* initial */ false);
+            }
+        } catch (e) {
+            // 静默失败（轮询不应打扰用户）
+        }
+    }
+
+    function startStatePolling() {
+        if (_statePollTimer) clearInterval(_statePollTimer);
+        _statePollTimer = setInterval(pollStateOnce, STATE_POLL_INTERVAL_MS);
+    }
+
+    // 初始化：先异步拉初始状态，再连接 WebSocket，再启动轮询
+    (async () => {
+        await fetchInitialState();
+        connect();
+        startStatePolling();
+    })();
 
 
     function openCustomExportModal(format) {

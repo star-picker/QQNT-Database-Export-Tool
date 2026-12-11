@@ -1,17 +1,53 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
 [project]
-name = "nt-msg-py"
-version = "0.1.0"
-description = "a python repo to parse qq's nt_msg.db"
+name = "ark-1"
+version = "1.1.0"
+description = "QQNT chat history export, search and database toolkit"
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.10"
+license = { text = "AGPL-3.0-or-later" }
+license-files = ["LICENSE"]
+authors = [{ name = "star-picker" }]
+keywords = ["qqnt", "qq", "chat-history", "export", "sqlcipher", "fts5"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Web Environment",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: GNU Affero General Public License v3 or later (AGPLv3+)",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Utilities",
+]
 dependencies = [
+    "aiohttp>=3.9",
+    "websockets>=12",
     "blackboxprotobuf>=1.0.1",
-    "lxml>=5.3.1",
-    "pydantic>=2.10.6",
-    "sqlalchemy>=2.0.38",
 ]
 
-[dependency-groups]
+[project.optional-dependencies]
 dev = [
-    "pylint>=3.3.5",
+    "pytest>=8",
+    "pyinstaller>=6",
 ]
+
+[project.urls]
+Homepage = "https://github.com/star-picker/QQNT-Database-Export-Tool"
+Repository = "https://github.com/star-picker/QQNT-Database-Export-Tool"
+Issues = "https://github.com/star-picker/QQNT-Database-Export-Tool/issues"
+Changelog = "https://github.com/star-picker/QQNT-Database-Export-Tool/blob/main/CHANGELOG.md"
+
+[tool.setuptools]
+py-modules = ["server"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

@@ -1,0 +1,1484 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=2.0, user-scalable=yes, viewport-fit=cover">
+    <meta name="format-detection" content="telephone=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <script src="/connection.js?v=7"></script>
+    <title>高级数据编辑器</title>
+    <link rel="icon" href="/lib/icon.ico" type="image/png">
+    <script src="/lib/tailwind.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #1a1a1a;
+            --text-color: #e0e0e0;
+            --panel-bg: #2a2a2a;
+            --border-color: #444;
+            --primary-color: #007bff;
+            --hover-bg: #3a3a3a;
+        }
+        html, body {
+            font-family: 'Inter', 'Helvetica Neue', 'Arial', sans-serif, "Microsoft YaHei";
+            background-color: var(--bg-color); color: var(--text-color); overflow: hidden;
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: var(--panel-bg); }
+        ::-webkit-scrollbar-thumb { background: #555; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #777; }
+
+        #sql-editor {
+            font-family: 'Consolas', 'Courier New', monospace;
+            resize: none; tab-size: 4;
+        }
+
+        #data-table { border-collapse: collapse; }
+        #data-table th {
+            position: sticky; top: 0; background-color: #374151; z-index: 2;
+            user-select: none; -webkit-user-select: none;
+        }
+        #data-table td, #data-table th {
+            border: 1px solid var(--border-color);
+            padding: 4px 8px; text-align: left;
+            max-width: 350px; overflow: hidden;
+            text-overflow: ellipsis; white-space: nowrap; font-size: 12px;
+        }
+        #data-table tr:hover td { background-color: var(--hover-bg); }
+        #data-table td.editable { cursor: pointer; }
+        #data-table td.editable:hover { background-color: #3b4a5e; }
+        #data-table td.editing { padding: 0; }
+        #data-table td.editing input,
+        #data-table td.editing textarea {
+            width: 100%; background: #1f2937; color: #e0e0e0; border: 2px solid var(--primary-color);
+            padding: 4px 8px; font-size: 12px; outline: none; box-sizing: border-box;
+            font-family: inherit;
+        }
+        #data-table td.editing textarea {
+            resize: vertical; min-height: 60px; max-height: 240px;
+            white-space: pre-wrap; word-break: break-word;
+        }
+
+        /* 触摸优化 */
+        @media (hover: none) and (pointer: coarse) {
+            #data-table td, #data-table th {
+                padding: 8px 10px; font-size: 13px; min-height: 36px;
+            }
+            #data-table td.editable:active { background-color: #4a5a6e; }
+            .page-btn { min-width: 40px; height: 36px; font-size: 14px; }
+            button { -webkit-tap-highlight-color: transparent; }
+        }
+        #data-container {
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior: contain;
+        }
+
+        /* 长按进度环 */
+        #long-press-indicator {
+            position: fixed; pointer-events: none; z-index: 9999;
+            transform: translate(-50%, -50%); display: none;
+            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5));
+        }
+        #long-press-indicator svg { display: block; }
+        #long-press-indicator circle.bg-ring { stroke: rgba(0,123,255,0.25); }
+        #long-press-indicator circle.fg-ring {
+            stroke: #007bff; stroke-linecap: round;
+            transition: stroke-dashoffset 0.1s linear;
+        }
+
+        /* 长按提示 Toast */
+        #long-press-hint {
+            position: fixed; left: 50%; bottom: 80px; transform: translateX(-50%);
+            background-color: rgba(0,0,0,0.85); color: #fff; padding: 10px 16px;
+            border-radius: 8px; font-size: 13px; z-index: 9998;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.4); pointer-events: none;
+            opacity: 0; transition: opacity 0.3s;
+            max-width: 90vw; text-align: center; line-height: 1.5;
+        }
+        #long-press-hint.show { opacity: 1; }
+
+        /* 编辑中态 */
+        #data-table td.editing { background-color: #1f2937 !important; }
+
+        /* BLOB 编辑器弹窗 */
+        .blob-mode-tab.active {
+            background-color: #1f2937; color: #60a5fa; border-bottom: 2px solid #3b82f6;
+        }
+        #blob-modal-textarea, #blob-pb-json { tab-size: 2; }
+        @media (hover: none) and (pointer: coarse) {
+            .blob-mode-tab { padding: 12px 20px; font-size: 15px; }
+            #blob-decode-btn, #blob-encode-save-btn, #blob-pb-copy-json { padding: 10px 16px; font-size: 14px; }
+            #blob-modal-save, #blob-modal-cancel { padding: 10px 20px; font-size: 15px; }
+        }
+
+        .toggle-switch {
+            position: relative; display: inline-flex; align-items: center;
+            width: 48px; height: 24px; cursor: pointer; flex-shrink: 0;
+        }
+        .toggle-switch input { display: none; }
+        .toggle-slider {
+            position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            background-color: #4a5568; border-radius: 24px;
+            transition: background-color 0.25s, box-shadow 0.25s;
+        }
+        .toggle-slider::before {
+            content: ''; position: absolute; top: 3px; left: 3px;
+            width: 18px; height: 18px; background-color: white;
+            border-radius: 50%; transition: left 0.25s;
+        }
+        .toggle-switch input:checked + .toggle-slider {
+            background-color: var(--primary-color);
+            box-shadow: 0 0 8px rgba(0, 123, 255, 0.5);
+        }
+        .toggle-switch input:checked + .toggle-slider::before {
+            left: 27px;
+        }
+
+        .status-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+        .status-green { background-color: #28a745; }
+        .status-orange { background-color: #fd7e14; }
+        .status-red { background-color: #dc3545; }
+        .status-gray { background-color: #6c757d; }
+
+        .page-btn {
+            min-width: 32px; height: 28px; padding: 0 8px; border-radius: 4px;
+            background-color: #374151; color: #e0e0e0; border: 1px solid var(--border-color);
+            font-size: 12px; cursor: pointer; transition: background-color 0.2s;
+        }
+        .page-btn:hover:not(:disabled) { background-color: #4a5568; }
+        .page-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        .page-btn.active { background-color: var(--primary-color); border-color: var(--primary-color); color: white; }
+
+    </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden">
+
+    <!-- Header -->
+    <header class="flex-shrink-0 bg-[var(--panel-bg)] border-b border-[var(--border-color)] px-4 py-2 flex items-center justify-between">
+        <div class="flex items-center gap-4">
+            <h1 class="text-lg font-bold">高级数据编辑器</h1>
+            <span class="text-gray-500 text-sm">|</span>
+            <div class="flex items-center">
+                <span id="status-dot" class="status-dot status-gray"></span>
+                <span id="connection-status" class="text-sm text-gray-400">未连接</span>
+            </div>
+        </div>
+        <a id="server-info-link" href="/server-info" class="text-sm text-cyan-400 hover:text-cyan-300 underline mr-4">🌐 连接信息</a>
+        <a id="home-link" href="/" class="text-sm text-blue-400 hover:text-blue-300 underline">返回主界面</a>
+    </header>
+
+    <!-- Status Dashboard -->
+    <div id="dashboard" class="flex-shrink-0 bg-gray-800 border-b border-[var(--border-color)] px-4 py-2">
+        <div class="flex items-center gap-4">
+            <span class="text-xs text-gray-400 font-semibold">数据库状态:</span>
+            <span class="text-xs"><span class="status-dot status-green"></span>正常: <strong id="stat-normal">0</strong></span>
+            <span class="text-xs"><span class="status-dot status-orange"></span>警告: <strong id="stat-warning">0</strong></span>
+            <span class="text-xs"><span class="status-dot status-red"></span>故障: <strong id="stat-error">0</strong></span>
+            <span class="text-xs text-gray-500">| 必需: <strong id="stat-required">3</strong> + 可选: <strong id="stat-optional">0</strong></span>
+            <span class="text-xs text-gray-500">| 总计: <strong id="stat-total">0</strong> 个数据库</span>
+            <div id="db-badges" class="flex items-center gap-1 flex-wrap ml-2"></div>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="flex-grow flex overflow-hidden">
+        <!-- Left Panel -->
+        <div class="w-80 flex-shrink-0 bg-[var(--panel-bg)] border-r border-[var(--border-color)] flex flex-col">
+            <!-- Database Select -->
+            <div class="p-3 border-b border-[var(--border-color)]">
+                <label class="block text-xs font-medium text-gray-400 mb-1">数据库</label>
+                <select id="db-select" class="w-full bg-gray-700 border border-gray-600 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="">-- 等待加载 --</option>
+                </select>
+            </div>
+            <!-- Table Select -->
+            <div class="p-3 border-b border-[var(--border-color)]">
+                <label class="block text-xs font-medium text-gray-400 mb-1">数据表</label>
+                <select id="table-select" class="w-full bg-gray-700 border border-gray-600 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="">-- 请先选择数据库 --</option>
+                </select>
+                <button id="load-btn" class="mt-2 w-full bg-green-600 hover:bg-green-700 text-white font-bold py-1.5 px-4 rounded-md text-sm transition duration-300 disabled:bg-gray-500 disabled:cursor-not-allowed" disabled>
+                    加载数据
+                </button>
+            </div>
+            <!-- SQL Editor -->
+            <div class="flex-grow p-3 flex flex-col overflow-hidden">
+                <label class="block text-xs font-medium text-gray-400 mb-1">SQL 编辑器</label>
+                <textarea id="sql-editor" class="flex-grow w-full bg-gray-900 border border-gray-600 rounded-md p-2 text-sm text-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    placeholder="在此输入 SQL 语句...&#10;Ctrl+Enter 执行"
+                    autocorrect="off" autocapitalize="off" spellcheck="false" autocomplete="off"></textarea>
+                <div class="flex gap-2 mt-2">
+                    <button id="execute-btn" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-1.5 px-4 rounded-md text-sm transition duration-300 disabled:bg-gray-500 disabled:cursor-not-allowed" disabled>
+                        执行 SQL
+                    </button>
+                    <button id="clear-btn" class="bg-gray-600 hover:bg-gray-500 text-white font-bold py-1.5 px-4 rounded-md text-sm transition duration-300">清空</button>
+                </div>
+                <div class="flex items-center justify-between mt-2 p-2 rounded-md bg-gray-700">
+                    <span class="text-xs text-gray-300">自动提交</span>
+                    <label class="toggle-switch" for="auto-commit">
+                        <input type="checkbox" id="auto-commit" checked>
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+                <div id="status-msg" class="mt-2 text-xs text-gray-400 min-h-[16px]"></div>
+            </div>
+        </div>
+
+        <!-- Right Panel: Data Table -->
+        <div class="flex-grow flex flex-col overflow-hidden bg-[var(--bg-color)]">
+            <!-- Table Toolbar -->
+            <div class="p-2 border-b border-[var(--border-color)] flex-shrink-0 flex items-center justify-between flex-wrap gap-2">
+                <div class="flex items-center gap-2">
+                    <span id="table-info" class="text-sm text-gray-400">尚未加载数据</span>
+                </div>
+                <div class="flex items-center gap-3">
+                    <span id="exec-time" class="text-xs text-gray-500"></span>
+                    <button id="export-csv-btn" class="text-xs bg-gray-600 hover:bg-gray-500 text-white py-1 px-3 rounded transition duration-300 hidden">导出 CSV</button>
+                </div>
+            </div>
+            <!-- Pagination -->
+            <div id="pagination" class="flex-shrink-0 bg-gray-800 border-b border-[var(--border-color)] px-3 py-1.5 flex items-center justify-between hidden">
+                <div class="flex items-center gap-1">
+                    <button class="page-btn" id="btn-first" title="首页">&laquo;</button>
+                    <button class="page-btn" id="btn-prev" title="上一页">&lsaquo;</button>
+                    <span id="page-info" class="text-xs text-gray-400 mx-2"></span>
+                    <button class="page-btn" id="btn-next" title="下一页">&rsaquo;</button>
+                    <button class="page-btn" id="btn-last" title="末页">&raquo;</button>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-xs text-gray-400">跳转到</span>
+                    <input type="number" id="page-jump" class="w-16 bg-gray-700 border border-gray-600 rounded px-2 py-0.5 text-xs text-center focus:outline-none focus:ring-2 focus:ring-blue-500" min="1" value="1">
+                    <span class="text-xs text-gray-400">页</span>
+                    <button class="page-btn" id="btn-jump">GO</button>
+                </div>
+            </div>
+            <!-- Data Table -->
+            <div id="data-container" class="flex-grow overflow-auto">
+                <div id="data-placeholder" class="flex items-center justify-center h-full text-gray-500 text-sm">
+                    选择一个数据表并点击「加载数据」以查看内容
+                </div>
+                <div id="data-table-wrapper" class="hidden">
+                    <table id="data-table" class="w-full">
+                        <thead id="data-thead"></thead>
+                        <tbody id="data-tbody"></tbody>
+                    </table>
+                </div>
+                <div id="data-message" class="hidden p-4 m-4 bg-gray-800 rounded-md border border-[var(--border-color)] text-green-400 text-sm"></div>
+                <div id="data-error" class="hidden p-4 m-4 rounded-md border border-red-700 bg-red-900 bg-opacity-30 text-red-300 text-sm"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- BLOB 编辑器弹窗（hex / base64 / protobuf 三种模式） -->
+    <div id="blob-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-70 p-4">
+        <div class="bg-gray-800 rounded-lg shadow-2xl w-full max-w-5xl max-h-[92vh] flex flex-col border border-gray-700">
+            <!-- 标题栏 -->
+            <div class="flex justify-between items-center px-5 py-3 border-b border-gray-700 bg-gray-900 rounded-t-lg">
+                <div>
+                    <h3 class="text-lg font-bold text-white">📦 BLOB 编辑器</h3>
+                    <div id="blob-modal-info" class="text-xs text-gray-400 mt-1"></div>
+                </div>
+                <button id="blob-modal-close" class="text-gray-400 hover:text-white text-3xl leading-none px-2" aria-label="关闭">×</button>
+            </div>
+
+            <!-- 模式切换 tab -->
+            <div class="flex border-b border-gray-700 bg-gray-900">
+                <button data-mode="hex" class="blob-mode-tab px-5 py-2 text-sm font-medium text-gray-300 hover:bg-gray-700 active">十六进制 (Hex)</button>
+                <button data-mode="base64" class="blob-mode-tab px-5 py-2 text-sm font-medium text-gray-300 hover:bg-gray-700">原始 Base64</button>
+                <button data-mode="protobuf" class="blob-mode-tab px-5 py-2 text-sm font-medium text-gray-300 hover:bg-gray-700">Protobuf (尝试解析)</button>
+            </div>
+
+            <!-- 工具栏 + 状态 -->
+            <div class="px-5 py-2 bg-gray-750 border-b border-gray-700 flex items-center justify-between text-xs text-gray-400">
+                <div class="flex items-center space-x-3">
+                    <span id="blob-modal-size">大小: -</span>
+                    <span id="blob-modal-changed" class="text-yellow-400 hidden">● 已修改</span>
+                </div>
+                <span id="blob-modal-status" class="text-gray-500"></span>
+            </div>
+
+            <!-- 编辑区 -->
+            <div class="flex-1 overflow-hidden p-4 flex flex-col min-h-0">
+                <!-- 文本编辑（hex / base64 共用）-->
+                <textarea id="blob-modal-textarea" class="flex-1 w-full bg-gray-900 border border-gray-700 rounded p-3 font-mono text-xs resize-none focus:outline-none focus:ring-2 focus:ring-blue-500" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
+
+                <!-- Protobuf 模式 -->
+                <div id="blob-modal-pb" class="hidden flex-1 flex flex-col min-h-0">
+                    <div class="flex space-x-2 mb-2 flex-shrink-0">
+                        <button id="blob-decode-btn" class="bg-blue-600 hover:bg-blue-700 text-white text-xs px-3 py-1.5 rounded font-medium">🔍 解析为 Protobuf</button>
+                        <button id="blob-encode-save-btn" class="bg-green-600 hover:bg-green-700 text-white text-xs px-3 py-1.5 rounded font-medium hidden">💾 编码并保存</button>
+                        <button id="blob-pb-copy-json" class="bg-gray-600 hover:bg-gray-500 text-white text-xs px-3 py-1.5 rounded font-medium hidden" title="复制 JSON 到剪贴板">📋 复制</button>
+                        <button id="blob-pb-switch-base64" class="bg-yellow-600 hover:bg-yellow-700 text-white text-xs px-3 py-1.5 rounded font-medium hidden" title="解析失败时切换到 Base64 模式手动编辑字节">🔄 切换到 Base64 模式</button>
+                        <span id="blob-pb-info" class="text-xs text-gray-400 self-center ml-2"></span>
+                    </div>
+                    <div id="blob-pb-fields-help" class="text-xs text-gray-500 mb-2 hidden">
+                        提示：type=int 字段值以<strong class="text-yellow-300">字符串</strong>形式显示（避免 19 位大整数 JS 精度丢失），编辑时也请保留为字符串。type=bytes 字段值是 base64 字符串。
+                    </div>
+                    <textarea id="blob-pb-json" class="flex-1 w-full bg-gray-900 border border-gray-700 rounded p-3 font-mono text-xs resize-none focus:outline-none focus:ring-2 focus:ring-blue-500" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder='点击"解析为 Protobuf"尝试解码...\n\n支持的常见结构：\n  - Element 消息\n  - Nested message\n  - Repeated fields\n\n若数据不是有效 Protobuf，请改用 Hex 或 Base64 模式编辑。'></textarea>
+                </div>
+            </div>
+
+            <!-- 底部按钮 -->
+            <div class="flex justify-between items-center px-5 py-3 border-t border-gray-700 bg-gray-900 rounded-b-lg">
+                <span class="text-xs text-gray-500">💡 双击/长按 BLOB 单元格可重新打开此弹窗</span>
+                <div class="flex space-x-2">
+                    <button id="blob-modal-cancel" class="px-4 py-2 text-sm bg-gray-700 hover:bg-gray-600 text-gray-200 rounded">取消</button>
+                    <button id="blob-modal-save" class="px-4 py-2 text-sm bg-blue-600 hover:bg-blue-700 text-white rounded font-medium">保存到数据库</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 长按提示 Toast（仅触摸设备显示） -->
+    <div id="long-press-hint">💡 提示：长按单元格 0.6 秒可进入编辑模式</div>
+
+    <!-- 长按进度环 -->
+    <div id="long-press-indicator">
+        <svg viewBox="0 0 50 50" width="48" height="48">
+            <circle class="bg-ring" cx="25" cy="25" r="20" fill="none" stroke-width="3"></circle>
+            <circle class="fg-ring" id="long-press-fg" cx="25" cy="25" r="20" fill="none" stroke-width="3"
+                    transform="rotate(-90 25 25)"></circle>
+        </svg>
+    </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    // 让「🌐 连接信息」链接携带当前连接参数（server/token/http_port），
+    // 避免远程设备跳转后 server-info 拿不到 token
+    (function() {
+        const link = document.getElementById('server-info-link');
+        const cfg = window.ARK1_CONFIG || {};
+        try {
+            const url = new URL(link.href, window.location.origin);
+            const cur = new URL(window.location.href);
+            if (cfg.authToken && !url.searchParams.get('token')) {
+                url.searchParams.set('token', cfg.authToken);
+            }
+            if (cfg.serverHost && !url.searchParams.get('server')) {
+                url.searchParams.set('server', cfg.serverHost);
+            }
+            const httpPort = cur.searchParams.get('http_port');
+            if (httpPort && !url.searchParams.get('http_port')) {
+                url.searchParams.set('http_port', httpPort);
+            }
+            url.searchParams.set('v', '6');
+            link.href = url.pathname + '?' + url.searchParams.toString();
+        } catch (e) { /* keep default href */ }
+    })();
+
+    // 让「返回主界面」链接也携带 token / server / http_port 参数，
+    // 保证远程设备从 db-editor 返回主界面时主界面仍能正确连接
+    (function() {
+        const link = document.getElementById('home-link');
+        if (!link) return;
+        const cfg = window.ARK1_CONFIG || {};
+        try {
+            const url = new URL(link.href, window.location.origin);
+            const cur = new URL(window.location.href);
+            if (cfg.authToken && !url.searchParams.get('token')) {
+                url.searchParams.set('token', cfg.authToken);
+            }
+            if (cfg.serverHost && !url.searchParams.get('server')) {
+                url.searchParams.set('server', cfg.serverHost);
+            }
+            const httpPort = cur.searchParams.get('http_port');
+            if (httpPort && !url.searchParams.get('http_port')) {
+                url.searchParams.set('http_port', httpPort);
+            }
+            url.searchParams.set('v', '6');
+            link.href = url.pathname + '?' + url.searchParams.toString();
+        } catch (e) { /* keep default href */ }
+    })();
+
+    // DOM refs
+    const $ = id => document.getElementById(id);
+    const statusDot = $('status-dot'), connectionStatus = $('connection-status');
+    const dbSelect = $('db-select'), tableSelect = $('table-select'), loadBtn = $('load-btn');
+    const sqlEditor = $('sql-editor'), executeBtn = $('execute-btn'), clearBtn = $('clear-btn');
+    const autoCommit = $('auto-commit'), statusMsg = $('status-msg');
+    const dataPlaceholder = $('data-placeholder'), dataTableWrapper = $('data-table-wrapper');
+    const dataThead = $('data-thead'), dataTbody = $('data-tbody');
+    const dataMessage = $('data-message'), dataError = $('data-error');
+    const tableInfo = $('table-info'), execTime = $('exec-time'), exportCsvBtn = $('export-csv-btn');
+    const pagination = $('pagination'), pageInfo = $('page-info'), pageJump = $('page-jump');
+    const statNormal = $('stat-normal'), statWarning = $('stat-warning'), statError = $('stat-error'), statTotal = $('stat-total');
+    const statRequired = $('stat-required'), statOptional = $('stat-optional');
+    const dbBadges = $('db-badges');
+
+    let ws, dbInfo = {}, dbStatuses = {};
+    let currentDb = '', currentTable = '', currentPage = 1, totalPages = 1, pageSize = 200;
+    let currentColumns = [], currentRows = [], pkColumn = null;
+    let queryStartTime = 0;
+
+    // ============== WebSocket ==============
+    function connect() {
+        const cfg = window.ARK1_CONFIG || {};
+        const wsURL = cfg.wsURL || 'ws://localhost:8765';
+        const token = cfg.authToken || '';
+        console.log('[WebSocket] 连接到:', wsURL, token ? '(已设置 token)' : '(无 token)');
+        const myWs = new WebSocket(wsURL);
+        ws = myWs;
+        let authState = token ? 'pending' : 'authenticated';
+
+        myWs.onopen = () => {
+            if (authState === 'pending') {
+                myWs.send(JSON.stringify({ token: token }));
+            } else {
+                if (myWs === ws) {
+                    statusDot.className = 'status-dot status-green';
+                    connectionStatus.textContent = '已连接';
+                    statusMsg.textContent = '已连接，正在加载...';
+                }
+                myWs.send(JSON.stringify({ command: 'get_db_info' }));
+                myWs.send(JSON.stringify({ command: 'get_db_status' }));
+                authState = 'done';
+            }
+        };
+        myWs.onclose = (e) => {
+            if (myWs !== ws) return;
+            if (authState === 'failed') {
+                statusDot.className = 'status-dot status-red';
+                connectionStatus.textContent = '认证失败';
+                return;
+            }
+            statusDot.className = 'status-dot status-red';
+            connectionStatus.textContent = '已断开';
+            statusMsg.textContent = '连接断开，3秒后重连...';
+            setTimeout(connect, 3000);
+        };
+        myWs.onerror = () => { if (myWs === ws) { statusDot.className = 'status-dot status-red'; connectionStatus.textContent = '连接错误'; } };
+        myWs.onmessage = (event) => {
+            if (myWs !== ws) return;
+            try {
+                const msg = JSON.parse(event.data);
+                if (msg.type === 'auth_error') {
+                    authState = 'failed';
+                    statusDot.className = 'status-dot status-red';
+                    connectionStatus.textContent = '认证失败';
+                    statusMsg.textContent = '认证失败: ' + (msg.message || '令牌无效');
+                    if (window.ARK1_CONFIG && window.ARK1_CONFIG.clearServer) {
+                        window.ARK1_CONFIG.clearServer();
+                    }
+                    if (window.ARK1_CONFIG && window.ARK1_CONFIG.showAuthErrorBanner) {
+                        window.ARK1_CONFIG.showAuthErrorBanner(msg.message || '访问令牌已过期或不匹配');
+                    }
+                    return;
+                }
+                if (msg.type === 'auth_success') {
+                    authState = 'done';
+                    statusDot.className = 'status-dot status-green';
+                    connectionStatus.textContent = '已连接';
+                    statusMsg.textContent = '已连接，正在加载...';
+                    myWs.send(JSON.stringify({ command: 'get_db_info' }));
+                    myWs.send(JSON.stringify({ command: 'get_db_status' }));
+                    return;
+                }
+                handleMessage(msg);
+            } catch (e) { showError('解析响应失败: ' + e.message); }
+        };
+    }
+
+    function handleMessage(data) {
+        switch (data.type) {
+            case 'db_info':
+                dbInfo = data.data || {};
+                populateDbSelect();
+                statusMsg.textContent = '已加载 ' + Object.keys(dbInfo).length + ' 个数据库';
+                break;
+
+            case 'db_status':
+                dbStatuses = {};
+                (data.databases || []).forEach(d => { dbStatuses[d.name] = d; });
+                updateDashboard(data);
+                break;
+
+            case 'table_data':
+                if (data.error) { showError(data.error); return; }
+                currentColumns = data.columns;
+                currentRows = data.rows;
+                currentPage = data.page || 1;
+                totalPages = data.total_pages || 1;
+                pageSize = data.page_size || 200;
+                pkColumn = data.pk_column || '__ark_rowid__';
+                renderTable();
+                updatePagination();
+                tableInfo.textContent = data.table + ' — ' + data.total_count + ' 行, ' + data.columns.length + ' 列';
+                statusMsg.textContent = '已加载: 第 ' + currentPage + '/' + totalPages + ' 页';
+                execTime.textContent = '';
+                break;
+
+            case 'sql_result':
+                const elapsed = Date.now() - queryStartTime;
+                execTime.textContent = '耗时 ' + elapsed + 'ms';
+                if (data.error) { showError(data.error); return; }
+                if (data.is_query) {
+                    currentColumns = data.columns;
+                    currentRows = data.rows;
+                    currentPage = 1; totalPages = 1;
+                    pkColumn = currentColumns.length > 0 ? currentColumns[0] : null;
+                    renderTable();
+                    pagination.classList.add('hidden');
+                    tableInfo.textContent = '查询结果 — ' + data.row_count + ' 行';
+                    statusMsg.textContent = '查询完成: ' + data.row_count + ' 行';
+                } else {
+                    showMessage(data.message || '执行成功');
+                    statusMsg.textContent = data.message || '执行成功';
+                    if (currentTable && data.affected_rows > 0) fetchTableData(currentPage);
+                }
+                break;
+
+            case 'cell_update':
+                console.log('[DEBUG cell_update] received:', JSON.stringify(data));
+                if (data.error) { showError(data.error); return; }
+                statusMsg.textContent = data.message;
+                showMessage(data.message);
+                // Refresh current page
+                if (currentTable && currentDb) fetchTableData(currentPage);
+                break;
+
+            case 'error':
+                showError(data.message);
+                break;
+        }
+    }
+
+    // ============== Dashboard ==============
+    function updateDashboard(data) {
+        statNormal.textContent = data.normal;
+        statWarning.textContent = data.warning;
+        statError.textContent = data.error;
+        statTotal.textContent = data.total;
+
+        let html = '';
+        let requiredCount = 0, optionalCount = 0;
+        (data.databases || []).forEach(d => {
+            let cls = 'status-gray';
+            if (d.status === 'normal') cls = 'status-green';
+            else if (d.status === 'warning') cls = 'status-orange';
+            else if (d.status === 'error') cls = 'status-red';
+            const sizeStr = d.size_bytes > 0 ? formatSize(d.size_bytes) : '';
+            // v13.5+: 标记可选数据库
+            const requiredMark = d.required ? '' : ' <span class="text-blue-300" title="可选数据库">★</span>';
+            if (d.required) requiredCount++; else optionalCount++;
+            html += '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-gray-700" title="' +
+                escapeHtml(d.name) + ': ' + (d.error_msg || d.status) + (sizeStr ? ' | ' + sizeStr : '') + '">' +
+                '<span class="status-dot ' + cls + '"></span>' + escapeHtml(d.name) + requiredMark + '</span>';
+        });
+        dbBadges.innerHTML = html;
+        // v13.5+: 显示 "3 必需 + X 可选" 统计
+        if (data.required_count !== undefined || data.optional_count !== undefined) {
+            statRequired.textContent = data.required_count || requiredCount;
+            statOptional.textContent = data.optional_count || optionalCount;
+        }
+    }
+
+    function formatSize(bytes) {
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+        if (bytes < 1073741824) return (bytes / 1048576).toFixed(1) + ' MB';
+        return (bytes / 1073741824).toFixed(2) + ' GB';
+    }
+
+    // ============== Selectors ==============
+    function populateDbSelect() {
+        dbSelect.innerHTML = '<option value="">-- 选择数据库 --</option>';
+        Object.keys(dbInfo).forEach(name => {
+            const opt = document.createElement('option');
+            opt.value = name; opt.textContent = name;
+            dbSelect.appendChild(opt);
+        });
+        if (Object.keys(dbInfo).length > 0) {
+            dbSelect.value = Object.keys(dbInfo)[0];
+            populateTableSelect();
+        }
+    }
+
+    function populateTableSelect() {
+        currentDb = dbSelect.value;
+        tableSelect.innerHTML = '<option value="">-- 选择数据表 --</option>';
+        loadBtn.disabled = true; executeBtn.disabled = true;
+
+        if (currentDb && dbInfo[currentDb]) {
+            dbInfo[currentDb].forEach(t => {
+                const opt = document.createElement('option');
+                opt.value = t.name;
+                opt.textContent = t.name + ' (' + t.columns.length + ' 列)';
+                tableSelect.appendChild(opt);
+            });
+            if (dbInfo[currentDb].length > 0) { loadBtn.disabled = false; executeBtn.disabled = false; }
+        }
+        clearData();
+    }
+
+    // ============== Data Loading ==============
+    function fetchTableData(page) {
+        if (!currentDb || !currentTable || !ws || ws.readyState !== WebSocket.OPEN) return;
+        statusMsg.textContent = '正在加载第 ' + page + ' 页...';
+        ws.send(JSON.stringify({ command: 'get_table_data', db_name: currentDb, table_name: currentTable, page: page, page_size: pageSize }));
+    }
+
+    // ============== Table Rendering ==============
+    function renderTable() {
+        hideAllResults();
+        dataTableWrapper.classList.remove('hidden');
+
+        // Filter out __ark_rowid__ from display columns
+        const displayColumns = currentColumns.filter(c => c !== '__ark_rowid__');
+
+        // Header
+        dataThead.innerHTML = '<tr><th class="w-10 text-center text-gray-400">#</th>' +
+            displayColumns.map((c, i) => '<th title="' + escapeHtml(c) + ' (列' + (i + 1) + ')">' + escapeHtml(c) + '</th>').join('') + '</tr>';
+
+        // Body
+        if (currentRows.length === 0) {
+            dataTbody.innerHTML = '<tr><td colspan="' + (displayColumns.length + 1) + '" class="text-center text-gray-500 py-8">无数据</td></tr>';
+        } else {
+            const startIdx = (currentPage - 1) * pageSize;
+            dataTbody.innerHTML = currentRows.map((row, idx) => {
+                const rowNum = startIdx + idx + 1;
+                return '<tr>' +
+                    '<td class="text-center text-gray-500 text-xs">' + rowNum + '</td>' +
+                    displayColumns.map(col => formatCellValue(row[col])).join('') +
+                    '</tr>';
+            }).join('');
+        }
+
+        exportCsvBtn.classList.remove('hidden');
+    }
+
+    function isBlobBase64(val) {
+        return typeof val === 'string' && val.length > 40 && /^[A-Za-z0-9+/=]+$/.test(val);
+    }
+
+    function formatCellValue(val) {
+        if (val === null) {
+            // NULL 单元格也要可编辑（清除或填值），用 editable class + 浅灰斜体提示
+            return '<td class="editable text-gray-500 italic text-xs" title="NULL — 双击或长按 0.6 秒编辑">NULL</td>';
+        }
+        if (typeof val === 'object') val = JSON.stringify(val);
+        let s = String(val);
+        if (isBlobBase64(s)) {
+            try {
+                const byteLen = atob(s).length;
+                // BLOB 单元格可点击进入 BLOB 编辑器（hex/base64/protobuf 三种模式）
+                return '<td class="editable text-yellow-400 text-xs cursor-pointer" title="BLOB: ' + byteLen + ' 字节 — 双击/长按打开 BLOB 编辑器">[BLOB: ' + byteLen + 'B]</td>';
+            } catch (e) { /* fall through */ }
+        }
+        const display = s.length > 150 ? s.slice(0, 150) + '...' : s;
+        return '<td class="editable text-xs" title="' + escapeHtml(s) + '（双击编辑）">' + escapeHtml(display) + '</td>';
+    }
+
+    function formatCellInner(val) {
+        // Returns just the inner content without <td> wrapper, for restore after editing
+        const html = formatCellValue(val);
+        return html.replace(/^<td[^>]*>/, '').replace(/<\/td>$/, '');
+    }
+
+    function updatePagination() {
+        pagination.classList.remove('hidden');
+        pageInfo.textContent = '第 ' + currentPage + ' / ' + totalPages + ' 页';
+        pageJump.value = currentPage;
+        pageJump.max = totalPages;
+
+        $('btn-first').disabled = currentPage <= 1;
+        $('btn-prev').disabled = currentPage <= 1;
+        $('btn-next').disabled = currentPage >= totalPages;
+        $('btn-last').disabled = currentPage >= totalPages;
+    }
+
+    // ============== Cell Editing (支持鼠标双击 + 触摸长按) ==============
+    // 长按检测参数
+    const LONG_PRESS_DURATION = 600;       // 长按时长（ms）
+    const LONG_PRESS_THRESHOLD = 12;        // 移动超过该像素视为滑动取消
+    const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+    let longPressTimer = null;
+    let longPressTarget = null;
+    let longPressStartX = 0, longPressStartY = 0;
+    let longPressMoveHandler = null, longPressEndHandler = null;
+
+    // 提取编辑触发逻辑（鼠标/长按共用）
+    function triggerEdit(td) {
+        const tr = td.parentElement;
+        const displayColumns = currentColumns.filter(c => c !== '__ark_rowid__');
+        const colIdx = Array.from(tr.children).indexOf(td) - 1; // minus row number column
+        const rowIdx = Array.from(dataTbody.children).indexOf(tr);
+
+        if (colIdx < 0 || rowIdx < 0 || rowIdx >= currentRows.length) return;
+        if (colIdx >= displayColumns.length) return;
+
+        const column = displayColumns[colIdx];
+        const row = currentRows[rowIdx];
+        const originalValue = row[column];
+
+        // BLOB 单元格打开专门的 BLOB 编辑器弹窗（hex / base64 / protobuf 三种模式）
+        if (isBlobBase64(String(originalValue))) {
+            openBlobEditor(row.__ark_rowid__, column, String(originalValue));
+            return;
+        }
+
+        // 进入编辑态
+        td.classList.add('editing');
+        td.classList.remove('editable');
+
+        const initialValue = originalValue === null ? '' : String(originalValue);
+        // 长文本 (>60 字符或含换行) 用 textarea，触摸设备更友好
+        const useTextarea = isTouchDevice && (initialValue.length > 60 || initialValue.indexOf('\n') >= 0);
+
+        let input;
+        if (useTextarea) {
+            input = document.createElement('textarea');
+            input.rows = Math.min(8, Math.max(2, Math.ceil(initialValue.length / 40)));
+            input.value = initialValue;
+            // 触摸设备：把光标放到末尾而不是全选（避免误删）
+            const len = input.value.length;
+            try { input.setSelectionRange(len, len); } catch (e) { /* noop */ }
+        } else {
+            input = document.createElement('input');
+            input.type = 'text';
+            input.value = initialValue;
+            if (isTouchDevice) {
+                // 触摸：光标末尾（防误删）
+                setTimeout(() => {
+                    try { input.setSelectionRange(input.value.length, input.value.length); } catch (e) { /* noop */ }
+                }, 0);
+            } else {
+                // 鼠标：全选
+                setTimeout(() => { try { input.select(); } catch (e) { /* noop */ } }, 0);
+            }
+        }
+        input.spellcheck = false;
+        input.autocomplete = 'off';
+        input.autocorrect = 'off';
+        input.autocapitalize = 'off';
+        // iOS：弹出"前往"键而不是换行（按 Enter 直接保存）
+        input.setAttribute('enterkeyhint', 'done');
+        // NULL 单元格给个 placeholder 提示
+        if (originalValue === null) {
+            input.placeholder = 'NULL — 输入值以填充，留空或输 null 保持 NULL';
+        }
+
+        td.innerHTML = '';
+        td.appendChild(input);
+        input.focus({ preventScroll: false });
+
+        // 触摸设备上，键盘弹起时滚动到可见区域
+        if (isTouchDevice) {
+            setTimeout(() => {
+                try { input.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { /* noop */ }
+            }, 300);
+        }
+
+        let _editingDone = false;
+        const finishEdit = (save) => {
+            if (_editingDone) return;
+            _editingDone = true;
+
+            const newValue = save ? input.value : null;
+            console.log('[DEBUG finishEdit] saving:', save, 'row.__ark_rowid__:', row.__ark_rowid__, 'type:', typeof row.__ark_rowid__, 'column:', column, 'newValue:', newValue);
+
+            td.classList.remove('editing');
+            td.classList.add('editable');
+            td.innerHTML = '';
+
+            if (save && String(originalValue) !== (newValue || '')) {
+                if (!ws || ws.readyState !== WebSocket.OPEN) {
+                    showError('WebSocket 未连接，无法保存。');
+                    td.innerHTML = formatCellInner(originalValue);
+                    return;
+                }
+
+                let sendValue = newValue;
+                if (newValue === '' || newValue.toLowerCase() === 'null') {
+                    sendValue = null;
+                }
+
+                const payload = {
+                    command: 'update_cell',
+                    db_name: currentDb,
+                    table_name: currentTable,
+                    rowid: row.__ark_rowid__,
+                    column: column,
+                    value: sendValue
+                };
+                console.log('[DEBUG finishEdit] sending payload:', JSON.stringify(payload));
+
+                td.innerHTML = '<span class="text-yellow-400 text-xs italic">保存中...</span>';
+                statusMsg.textContent = '正在更新...';
+                ws.send(JSON.stringify(payload));
+            } else {
+                td.innerHTML = formatCellInner(originalValue);
+            }
+        };
+
+        input.addEventListener('blur', () => finishEdit(true));
+        input.addEventListener('keydown', (ev) => {
+            // textarea 里 Ctrl+Enter 也保存，单独 Enter 走原生换行
+            if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey || input.tagName === 'INPUT')) {
+                ev.preventDefault();
+                finishEdit(true);
+            }
+            if (ev.key === 'Escape') { ev.preventDefault(); finishEdit(false); }
+        });
+    }
+
+    // ============== 鼠标双击触发编辑 ==============
+    dataTbody.addEventListener('dblclick', (e) => {
+        const td = e.target.closest('td.editable');
+        if (!td) return;
+        // 避免和触摸长按结束冲突
+        if (isTouchDevice) return;
+        triggerEdit(td);
+    });
+
+    // ============== 触摸长按触发编辑 ==============
+    function ensureLongPressIndicator() {
+        let ring = document.getElementById('long-press-indicator');
+        if (!ring) return null;
+        return ring;
+    }
+
+    function clearLongPress() {
+        if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; }
+        if (longPressTarget) {
+            longPressTarget.removeEventListener('touchmove', longPressMoveHandler);
+            longPressTarget.removeEventListener('touchend', longPressEndHandler);
+            longPressTarget.removeEventListener('touchcancel', longPressEndHandler);
+            longPressTarget = null;
+        }
+        const ring = ensureLongPressIndicator();
+        if (ring) ring.style.display = 'none';
+        const fg = document.getElementById('long-press-fg');
+        if (fg) {
+            const c = 2 * Math.PI * 20; // ~125.66
+            fg.style.strokeDasharray = c;
+            fg.style.strokeDashoffset = c;
+        }
+    }
+
+    function startLongPress(td, x, y) {
+        clearLongPress();
+        const ring = ensureLongPressIndicator();
+        if (!ring) return;
+        ring.style.display = 'block';
+        ring.style.left = x + 'px';
+        ring.style.top = y + 'px';
+
+        // 重置并启动进度环动画
+        const fg = document.getElementById('long-press-fg');
+        if (fg) {
+            const c = 2 * Math.PI * 20;
+            fg.style.transition = 'none';
+            fg.style.strokeDasharray = c;
+            fg.style.strokeDashoffset = c;
+            // 强制 reflow 后再开启动画
+            void fg.getBoundingClientRect();
+            fg.style.transition = 'stroke-dashoffset ' + LONG_PRESS_DURATION + 'ms linear';
+            fg.style.strokeDashoffset = '0';
+        }
+
+        longPressTarget = td;
+        longPressStartX = x;
+        longPressStartY = y;
+
+        longPressMoveHandler = (ev) => {
+            if (!ev.touches || !ev.touches[0]) return;
+            const dx = Math.abs(ev.touches[0].clientX - longPressStartX);
+            const dy = Math.abs(ev.touches[0].clientY - longPressStartY);
+            if (dx > LONG_PRESS_THRESHOLD || dy > LONG_PRESS_THRESHOLD) {
+                clearLongPress();
+            }
+        };
+        longPressEndHandler = () => clearLongPress();
+
+        td.addEventListener('touchmove', longPressMoveHandler, { passive: true });
+        td.addEventListener('touchend', longPressEndHandler, { passive: true });
+        td.addEventListener('touchcancel', longPressEndHandler, { passive: true });
+
+        longPressTimer = setTimeout(() => {
+            const targetTd = longPressTarget;
+            clearLongPress();
+            if (targetTd && !targetTd.classList.contains('editing')) {
+                // 触发触觉反馈（如果设备支持）
+                if (navigator.vibrate) {
+                    try { navigator.vibrate(15); } catch (e) { /* noop */ }
+                }
+                triggerEdit(targetTd);
+            }
+        }, LONG_PRESS_DURATION);
+    }
+
+    // 触摸事件监听：touchstart 启动长按，touchend 立即结束
+    dataTbody.addEventListener('touchstart', (e) => {
+        const td = e.target.closest('td.editable');
+        if (!td) return;
+        const touch = e.touches[0];
+        if (!touch) return;
+        startLongPress(td, touch.clientX, touch.clientY);
+    }, { passive: true });
+
+    // 触摸结束后清理（防止长按计时器在 touchend 后继续运行）
+    dataTbody.addEventListener('touchend', () => {
+        // 不立即 clear，给 100ms 容差（避免误触瞬移）
+        setTimeout(clearLongPress, 50);
+    }, { passive: true });
+    dataTbody.addEventListener('touchcancel', clearLongPress, { passive: true });
+
+    // 阻止上下文菜单（长按浏览器默认弹出菜单）
+    dataTbody.addEventListener('contextmenu', (e) => {
+        if (e.target.closest('td.editable')) {
+            e.preventDefault();
+        }
+    });
+
+    // ============== 长按提示 Toast（仅触摸设备、首次进入显示） ==============
+    function showLongPressHintIfNeeded() {
+        if (!isTouchDevice) return;
+        try {
+            if (localStorage.getItem('ark1_dbeditor_hint_shown') === '1') return;
+        } catch (e) { /* localStorage may be blocked */ return; }
+        const hint = document.getElementById('long-press-hint');
+        if (!hint) return;
+        setTimeout(() => {
+            hint.classList.add('show');
+            setTimeout(() => {
+                hint.classList.remove('show');
+                try { localStorage.setItem('ark1_dbeditor_hint_shown', '1'); } catch (e) { /* noop */ }
+            }, 4000);
+        }, 800);
+    }
+    showLongPressHintIfNeeded();
+
+    // ============== BLOB 编辑器弹窗 ==============
+    // 全局 BLOB 状态
+    const blobState = {
+        rowid: null,         // string（精度安全）
+        column: null,
+        originalBase64: null, // 原始 BLOB 的 base64
+        originalBytes: null,  // Uint8Array（原始 BLOB）
+        currentMode: 'hex',   // hex / base64 / protobuf
+        pbDecoded: null,      // protobuf 解码结果
+        pbTypes: null,        // protobuf 字段类型信息
+        pbJsonDirty: false,   // 用户在 protobuf 模式下编辑过
+    };
+
+    // base64 → Uint8Array（带严格校验，捕获 atob 异常）
+    function base64ToBytes(b64) {
+        if (typeof b64 !== 'string' || b64.length === 0) {
+            throw new Error('base64 字符串为空');
+        }
+        // 严格校验：base64 字符只能包含 A-Z a-z 0-9 + / =
+        const cleaned = b64.replace(/\s+/g, '');
+        if (!/^[A-Za-z0-9+/]*={0,2}$/.test(cleaned)) {
+            throw new Error('base64 包含非法字符（仅允许 A-Z a-z 0-9 + / = 和空白）');
+        }
+        if (cleaned.length % 4 !== 0) {
+            // 尝试补齐 =
+            const pad = (4 - (cleaned.length % 4)) % 4;
+            const padded = cleaned + '='.repeat(pad);
+            try {
+                const bin = atob(padded);
+                const len = bin.length;
+                const bytes = new Uint8Array(len);
+                for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+                return bytes;
+            } catch (e) {
+                throw new Error('base64 长度不是 4 的倍数且补齐失败：' + e.message);
+            }
+        }
+        const bin = atob(cleaned);
+        const len = bin.length;
+        const bytes = new Uint8Array(len);
+        for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+        return bytes;
+    }
+    // Uint8Array → base64
+    function bytesToBase64(bytes) {
+        let bin = '';
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        return btoa(bin);
+    }
+    // bytes → hex 字符串（带空格/换行美化）
+    function bytesToPrettyHex(bytes) {
+        const lines = [];
+        for (let i = 0; i < bytes.length; i += 16) {
+            const slice = bytes.slice(i, i + 16);
+            const hex = Array.from(slice).map(b => b.toString(16).padStart(2, '0')).join(' ');
+            const offset = i.toString(16).padStart(8, '0');
+            lines.push(`${offset}  ${hex.padEnd(48, ' ')}`);
+        }
+        return lines.join('\n');
+    }
+    // hex 字符串（可含空格/换行） → Uint8Array
+    function prettyHexToBytes(hex) {
+        const cleaned = hex.replace(/[^0-9a-fA-F]/g, '');
+        if (cleaned.length % 2 !== 0) throw new Error('hex 字符串长度必须为偶数');
+        const len = cleaned.length / 2;
+        const bytes = new Uint8Array(len);
+        for (let i = 0; i < len; i++) {
+            bytes[i] = parseInt(cleaned.substr(i * 2, 2), 16);
+        }
+        return bytes;
+    }
+
+    function openBlobEditor(rowid, column, b64) {
+        try {
+            blobState.originalBytes = base64ToBytes(b64);
+        } catch (e) {
+            showError('BLOB base64 解码失败: ' + e.message);
+            return;
+        }
+        blobState.rowid = String(rowid);  // 字符串精度安全
+        blobState.column = column;
+        blobState.originalBase64 = b64;
+        blobState.currentMode = 'hex';
+        blobState.pbDecoded = null;
+        blobState.pbTypes = null;
+        blobState.pbJsonDirty = false;
+
+        const byteLen = blobState.originalBytes.length;
+        document.getElementById('blob-modal-info').textContent =
+            `rowid=${blobState.rowid}  列=${column}  表=${currentTable}  数据库=${currentDb}`;
+        document.getElementById('blob-modal-size').textContent = `大小: ${byteLen} 字节 (${b64.length} 字符 base64)`;
+        document.getElementById('blob-modal-changed').classList.add('hidden');
+        document.getElementById('blob-modal-status').textContent = '';
+
+        // 重置 protobuf 模式 UI
+        document.getElementById('blob-decode-result') && (document.getElementById('blob-pb-json').value = '');
+        const decodeBtn = document.getElementById('blob-decode-btn');
+        const encodeSaveBtn = document.getElementById('blob-encode-save-btn');
+        const copyBtn = document.getElementById('blob-pb-copy-json');
+        const helpBlock = document.getElementById('blob-pb-fields-help');
+        if (encodeSaveBtn) {
+            encodeSaveBtn.classList.add('hidden');
+            encodeSaveBtn.textContent = '💾 编码并保存';
+            encodeSaveBtn.disabled = false;
+        }
+        if (copyBtn) copyBtn.classList.add('hidden');
+        if (helpBlock) helpBlock.classList.add('hidden');
+        if (decodeBtn) {
+            decodeBtn.textContent = '🔍 解析为 Protobuf';
+            decodeBtn.disabled = false;
+        }
+
+        const pbInfo = document.getElementById('blob-pb-info');
+        if (pbInfo) pbInfo.textContent = '';
+
+        document.getElementById('blob-modal').classList.remove('hidden');
+
+        switchBlobMode('hex');
+    }
+
+    function closeBlobModal() {
+        document.getElementById('blob-modal').classList.add('hidden');
+        blobState.originalBytes = null;
+        blobState.originalBase64 = null;
+        blobState.pbDecoded = null;
+        blobState.pbTypes = null;
+    }
+
+    function switchBlobMode(mode) {
+        blobState.currentMode = mode;
+        const ta = document.getElementById('blob-modal-textarea');
+        const pbPanel = document.getElementById('blob-modal-pb');
+        const saveBtn = document.getElementById('blob-modal-save');
+
+        // tab 状态
+        document.querySelectorAll('.blob-mode-tab').forEach(t => {
+            t.classList.toggle('active', t.dataset.mode === mode);
+        });
+
+        if (mode === 'hex') {
+            ta.classList.remove('hidden');
+            pbPanel.classList.add('hidden');
+            saveBtn.classList.remove('hidden');
+            ta.value = bytesToPrettyHex(blobState.originalBytes);
+            ta.placeholder = '在此输入 hex 字节（可含空格/换行/无）';
+        } else if (mode === 'base64') {
+            ta.classList.remove('hidden');
+            pbPanel.classList.add('hidden');
+            saveBtn.classList.remove('hidden');
+            ta.value = blobState.originalBase64;
+            ta.placeholder = '在此输入标准 base64 字符串';
+        } else if (mode === 'protobuf') {
+            ta.classList.add('hidden');
+            pbPanel.classList.remove('hidden');
+            saveBtn.classList.add('hidden');
+            // 如果已经解析过，恢复 JSON
+            const pbJson = document.getElementById('blob-pb-json');
+            if (blobState.pbDecoded) {
+                pbJson.value = JSON.stringify(blobState.pbDecoded, null, 2);
+            } else {
+                pbJson.value = '';
+            }
+        }
+        document.getElementById('blob-modal-changed').classList.add('hidden');
+    }
+
+    // 标记已修改
+    function markBlobChanged() {
+        document.getElementById('blob-modal-changed').classList.remove('hidden');
+    }
+
+    // 解析为 Protobuf
+    async function decodeBlobAsProtobuf() {
+        const decodeBtn = document.getElementById('blob-decode-btn');
+        const status = document.getElementById('blob-modal-status');
+        const pbJson = document.getElementById('blob-pb-json');
+        const helpBlock = document.getElementById('blob-pb-fields-help');
+        const encodeSaveBtn = document.getElementById('blob-encode-save-btn');
+        const copyBtn = document.getElementById('blob-pb-copy-json');
+        const pbInfo = document.getElementById('blob-pb-info');
+
+        decodeBtn.disabled = true;
+        decodeBtn.textContent = '⏳ 解析中...';
+        status.textContent = '调用 protobuf_decode API...';
+        status.className = 'text-blue-400';
+
+        try {
+            const token = (window.ARK1_CONFIG && window.ARK1_CONFIG.authToken) || '';
+            // v13.10+: 大 BLOB 用 POST + JSON body（URL 长度限制会截断 >8KB 的 base64）
+            const res = await fetch('/api?command=protobuf_decode&token=' + encodeURIComponent(token), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ data: blobState.originalBase64 }),
+            });
+            const data = await res.json();
+            if (data.status !== 'success') {
+                // 错误信息结构化展示（v13.5+）
+                const errObj = {
+                    status: data.status || 'error',
+                    error_code: data.error_code || 'UNKNOWN',
+                    message: data.message || '解析失败',
+                    hint: data.hint || '',
+                    raw_size: (data.data && data.data.raw_size_bytes) || null,
+                    raw_base64: (data.data && data.data.raw_base64) || null,
+                };
+                throw errObj;
+            }
+            blobState.pbDecoded = data.data.decoded;
+            blobState.pbTypes = data.data.types;
+            pbJson.value = JSON.stringify(blobState.pbDecoded, null, 2);
+            blobState.pbJsonDirty = false;
+            helpBlock.classList.remove('hidden');
+            encodeSaveBtn.classList.remove('hidden');
+            copyBtn.classList.remove('hidden');
+            // 解析成功时隐藏「切换到 Base64」按钮
+            const switchBtn = document.getElementById('blob-pb-switch-base64');
+            if (switchBtn) switchBtn.classList.add('hidden');
+            status.textContent = '✅ 解析成功';
+            status.className = 'text-green-400';
+
+            // 显示 fields 数
+            const fieldCount = countFields(blobState.pbDecoded);
+            pbInfo.textContent = `${fieldCount} 个字段 | raw_size=${data.data.raw_size_bytes}B`;
+        } catch (e) {
+            status.textContent = '❌ ' + (e.message || '解析失败');
+            status.className = 'text-red-400';
+            // v13.5+: 友好错误信息 + 「切换到 Base64 模式」按钮
+            const errMsg = (e && e.message) || '解析失败';
+            const errHint = (e && e.hint) || '请改用 Hex 或 Base64 模式编辑。';
+            const errCode = (e && e.error_code) || 'UNKNOWN';
+            const rawSize = (e && e.raw_size) || '?';
+            let commentText = `// 解析失败 [${errCode}]: ${errMsg}\n// ${errHint}\n// 原始大小: ${rawSize} 字节`;
+            pbJson.value = commentText;
+            const switchBtn = document.getElementById('blob-pb-switch-base64');
+            if (switchBtn) switchBtn.classList.remove('hidden');
+        } finally {
+            decodeBtn.disabled = false;
+            decodeBtn.textContent = '🔄 重新解析';
+        }
+    }
+
+    function countFields(obj) {
+        if (typeof obj !== 'object' || obj === null) return 0;
+        let n = 0;
+        for (const v of Object.values(obj)) {
+            n += 1;
+            if (typeof v === 'object' && v !== null) n += countFields(v);
+        }
+        return n;
+    }
+
+    // protobuf 模式下保存：JSON → 编码 → 更新数据库
+    async function encodeAndSaveProtobuf() {
+        const pbJson = document.getElementById('blob-pb-json').value;
+        const status = document.getElementById('blob-modal-status');
+        const encodeSaveBtn = document.getElementById('blob-encode-save-btn');
+
+        let parsed;
+        try {
+            parsed = JSON.parse(pbJson);
+        } catch (e) {
+            status.textContent = '❌ JSON 解析失败: ' + e.message;
+            status.className = 'text-red-400';
+            return;
+        }
+
+        encodeSaveBtn.disabled = true;
+        encodeSaveBtn.textContent = '⏳ 编码中...';
+        status.textContent = '调用 protobuf_encode API...';
+        status.className = 'text-blue-400';
+
+        try {
+            const token = (window.ARK1_CONFIG && window.ARK1_CONFIG.authToken) || '';
+            // v13.10+: 大 BLOB 用 POST + JSON body（避免 URL 长度限制）
+            const res = await fetch('/api?command=protobuf_encode&token=' + encodeURIComponent(token), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ decoded: parsed, types: blobState.pbTypes }),
+            });
+            const data = await res.json();
+            if (data.status !== 'success') {
+                throw new Error(data.message || '编码失败');
+            }
+            // 编码成功，调用 update_cell 保存
+            const newBase64 = data.data.raw_base64;
+            status.textContent = `✅ 编码成功 (${data.data.raw_size_bytes} 字节)，正在保存...`;
+            await saveBlobToDatabase(newBase64);
+        } catch (e) {
+            status.textContent = '❌ ' + e.message;
+            status.className = 'text-red-400';
+            encodeSaveBtn.disabled = false;
+            encodeSaveBtn.textContent = '💾 编码并保存';
+        }
+    }
+
+    // hex / base64 模式保存
+    async function saveBlobFromTextMode() {
+        const ta = document.getElementById('blob-modal-textarea');
+        const status = document.getElementById('blob-modal-status');
+        let newBytes;
+
+        try {
+            if (blobState.currentMode === 'hex') {
+                newBytes = prettyHexToBytes(ta.value);
+            } else if (blobState.currentMode === 'base64') {
+                const cleaned = ta.value.replace(/\s+/g, '');
+                newBytes = base64ToBytes(cleaned);
+            } else {
+                return;
+            }
+        } catch (e) {
+            status.textContent = '❌ ' + e.message;
+            status.className = 'text-red-400';
+            return;
+        }
+
+        const newBase64 = bytesToBase64(newBytes);
+        status.textContent = `⏳ 正在保存 ${newBytes.length} 字节...`;
+        status.className = 'text-blue-400';
+        await saveBlobToDatabase(newBase64);
+    }
+
+    // 实际通过 update_cell 保存 BLOB（base64）到数据库
+    function saveBlobToDatabase(newBase64) {
+        return new Promise((resolve) => {
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                showError('WebSocket 未连接，无法保存。');
+                document.getElementById('blob-modal-status').textContent = '❌ WebSocket 未连接';
+                document.getElementById('blob-modal-status').className = 'text-red-400';
+                resolve();
+                return;
+            }
+            const handler = (event) => {
+                try {
+                    const msg = JSON.parse(event.data);
+                    if (msg.type === 'cell_update') {
+                        ws.removeEventListener('message', handler);
+                        if (msg.success) {
+                            document.getElementById('blob-modal-status').textContent = '✅ 已保存到数据库';
+                            document.getElementById('blob-modal-status').className = 'text-green-400';
+                            // 关闭弹窗 + 刷新当前页
+                            setTimeout(() => {
+                                closeBlobModal();
+                                loadTablePage(currentPage);
+                                showMessage('BLOB 单元格已更新。');
+                            }, 600);
+                        } else {
+                            document.getElementById('blob-modal-status').textContent = '❌ ' + (msg.error || '保存失败');
+                            document.getElementById('blob-modal-status').className = 'text-red-400';
+                        }
+                        resolve();
+                    }
+                } catch (e) {
+                    /* 忽略非 JSON 消息 */
+                }
+            };
+            ws.addEventListener('message', handler);
+            // 后端 _row_to_json_safe 已把 rowid 转字符串，前端发送时必须保持字符串
+            const payload = {
+                command: 'update_cell',
+                db_name: currentDb,
+                table_name: currentTable,
+                rowid: blobState.rowid,  // string
+                column: blobState.column,
+                value: newBase64,         // 标准 base64
+            };
+            ws.send(JSON.stringify(payload));
+        });
+    }
+
+    // ============== BLOB 弹窗事件绑定 ==============
+    document.querySelectorAll('.blob-mode-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+            // 若在 protobuf 模式有未保存编辑，提示
+            if (blobState.currentMode === 'protobuf' && blobState.pbJsonDirty && btn.dataset.mode !== 'protobuf') {
+                if (!confirm('当前 Protobuf JSON 有未保存修改，确定切换模式？')) return;
+            }
+            switchBlobMode(btn.dataset.mode);
+        });
+    });
+    document.getElementById('blob-modal-close').addEventListener('click', closeBlobModal);
+    document.getElementById('blob-modal-cancel').addEventListener('click', closeBlobModal);
+    document.getElementById('blob-modal-save').addEventListener('click', saveBlobFromTextMode);
+    document.getElementById('blob-decode-btn').addEventListener('click', decodeBlobAsProtobuf);
+    document.getElementById('blob-encode-save-btn').addEventListener('click', encodeAndSaveProtobuf);
+    // v13.5+: 解析失败时「切换到 Base64 模式」按钮
+    document.getElementById('blob-pb-switch-base64').addEventListener('click', () => {
+        switchBlobMode('base64');
+        const status = document.getElementById('blob-modal-status');
+        status.textContent = '🔄 已切换到 Base64 模式，可直接编辑字节';
+        status.className = 'text-yellow-400';
+    });
+    document.getElementById('blob-pb-copy-json').addEventListener('click', () => {
+        const text = document.getElementById('blob-pb-json').value;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(
+                () => { document.getElementById('blob-modal-status').textContent = '📋 已复制到剪贴板'; setTimeout(() => { document.getElementById('blob-modal-status').textContent = ''; }, 2000); },
+                () => { document.getElementById('blob-modal-status').textContent = '❌ 复制失败'; }
+            );
+        } else {
+            // fallback
+            const ta = document.getElementById('blob-pb-json');
+            ta.select();
+            try { document.execCommand('copy'); document.getElementById('blob-modal-status').textContent = '📋 已复制（fallback）'; }
+            catch (e) { document.getElementById('blob-modal-status').textContent = '❌ 复制失败'; }
+        }
+    });
+    // 监听 hex/base64 文本框编辑
+    document.getElementById('blob-modal-textarea').addEventListener('input', markBlobChanged);
+    // 监听 protobuf JSON 文本框编辑
+    document.getElementById('blob-pb-json').addEventListener('input', () => {
+        blobState.pbJsonDirty = true;
+        markBlobChanged();
+    });
+    // 点击弹窗背景关闭
+    document.getElementById('blob-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'blob-modal') closeBlobModal();
+    });
+    // ESC 关闭
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !document.getElementById('blob-modal').classList.contains('hidden')) {
+            closeBlobModal();
+        }
+    });
+
+    // ============== SQL Execution ==============
+    function executeSql() {
+        const sql = sqlEditor.value.trim();
+        if (!currentDb || !sql) { statusMsg.textContent = '请选择数据库并输入 SQL'; return; }
+        if (!ws || ws.readyState !== WebSocket.OPEN) { statusMsg.textContent = 'WebSocket 未连接'; return; }
+
+        const sqlUp = sql.toUpperCase().trim();
+        const isMod = ['UPDATE','DELETE','INSERT','DROP','ALTER','CREATE'].some(p => sqlUp.startsWith(p));
+        if (isMod && !autoCommit.checked) {
+            if (!confirm('检测到修改操作，但自动提交已关闭。\n\n是否继续执行？')) return;
+        }
+
+        queryStartTime = Date.now();
+        statusMsg.textContent = '正在执行...';
+        executeBtn.disabled = true; executeBtn.textContent = '执行中...';
+
+        ws.send(JSON.stringify({ command: 'execute_sql', db_name: currentDb, sql: sql }));
+
+        setTimeout(() => { executeBtn.disabled = false; executeBtn.textContent = '执行 SQL'; }, 500);
+    }
+
+    // ============== Display Helpers ==============
+    function showMessage(msg) {
+        hideAllResults();
+        dataMessage.classList.remove('hidden');
+        dataMessage.innerHTML = '&#10003; ' + escapeHtml(msg);
+        exportCsvBtn.classList.add('hidden');
+    }
+
+    function showError(msg) {
+        hideAllResults();
+        dataError.classList.remove('hidden');
+        dataError.textContent = msg;
+        exportCsvBtn.classList.add('hidden');
+    }
+
+    function hideAllResults() {
+        dataPlaceholder.classList.add('hidden');
+        dataTableWrapper.classList.add('hidden');
+        dataMessage.classList.add('hidden');
+        dataError.classList.add('hidden');
+        tableInfo.textContent = '';
+    }
+
+    function clearData() {
+        hideAllResults();
+        dataPlaceholder.classList.remove('hidden');
+        dataThead.innerHTML = ''; dataTbody.innerHTML = '';
+        pagination.classList.add('hidden');
+        currentRows = []; currentColumns = []; currentPage = 1; totalPages = 1;
+        exportCsvBtn.classList.add('hidden'); execTime.textContent = '';
+        tableInfo.textContent = '尚未加载数据';
+    }
+
+    function exportCsv() {
+        if (!currentColumns.length || !currentRows.length) return;
+        let csv = '\uFEFF' + currentColumns.map(c => '"' + c.replace(/"/g, '""') + '"').join(',') + '\n';
+        currentRows.forEach(row => {
+            csv += currentColumns.map(c => {
+                let val = row[c];
+                if (val === null) return '';
+                return '"' + String(val).replace(/"/g, '""') + '"';
+            }).join(',') + '\n';
+        });
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = 'data_' + (currentTable || 'export') + '_p' + currentPage + '.csv';
+        a.click(); URL.revokeObjectURL(url);
+    }
+
+    function escapeHtml(str) {
+        const div = document.createElement('div'); div.textContent = str; return div.innerHTML;
+    }
+
+    // ============== Events ==============
+    dbSelect.addEventListener('change', () => { populateTableSelect(); clearData(); statusMsg.textContent = ''; });
+    tableSelect.addEventListener('change', () => {
+        currentTable = tableSelect.value;
+        clearData();
+        statusMsg.textContent = '';
+    });
+    loadBtn.addEventListener('click', () => { currentTable = tableSelect.value; if (currentTable) fetchTableData(1); });
+    executeBtn.addEventListener('click', executeSql);
+    clearBtn.addEventListener('click', () => { sqlEditor.value = ''; clearData(); statusMsg.textContent = ''; execTime.textContent = ''; });
+    exportCsvBtn.addEventListener('click', exportCsv);
+    sqlEditor.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); executeSql(); } });
+
+    // Pagination events
+    $('btn-first').addEventListener('click', () => { if (currentPage > 1) fetchTableData(1); });
+    $('btn-prev').addEventListener('click', () => { if (currentPage > 1) fetchTableData(currentPage - 1); });
+    $('btn-next').addEventListener('click', () => { if (currentPage < totalPages) fetchTableData(currentPage + 1); });
+    $('btn-last').addEventListener('click', () => { if (currentPage < totalPages) fetchTableData(totalPages); });
+    $('btn-jump').addEventListener('click', () => {
+        const p = parseInt(pageJump.value);
+        if (p >= 1 && p <= totalPages) fetchTableData(p);
+    });
+    pageJump.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            const p = parseInt(pageJump.value);
+            if (p >= 1 && p <= totalPages) fetchTableData(p);
+        }
+    });
+
+    connect();
+});
+</script>
+</body>
+</html>

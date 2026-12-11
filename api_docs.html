@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ARK-1 Web API 文档与测试器</title>
+    <script src="/connection.js?v=7"></script>
+    <title data-i18n="api_docs.title">ARK-1 Web API 文档与测试器</title>
     <link rel="icon" href="/lib/icon.ico" type="image/png">
     <script src="/lib/tailwind.min.js"></script>
     <style>
@@ -26,6 +27,12 @@
             background-color: #111;
             border: 1px solid #444;
         }
+        .status-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+        .status-green { background-color: #28a745; }
+        .status-orange { background-color: #fd7e14; }
+        .status-red { background-color: #dc3545; }
+        .status-gray { background-color: #6c757d; }
+        #env-indicator { background-color: #1f2937; border: 1px solid #374151; }
         .param-table th, .param-table td {
             border: 1px solid #444;
             padding: 8px;
@@ -33,22 +40,93 @@
         .param-table th {
             background-color: #3a3a3a;
         }
+
+        /* ============================================
+           移动端布局（仿 Android Material Design）
+           ============================================ */
+        html.ark-layout-mobile body {
+            padding: 10px 12px !important;
+            overflow: auto !important;
+            height: auto !important;
+            min-height: 100vh;
+        }
+        /* AppBar 风格顶部 */
+        html.ark-layout-mobile > body > div:first-child,
+        html.ark-layout-mobile body > h1 {
+            font-size: 18px !important;
+            margin-top: 60px !important;  /* 让出顶部空间给切换按钮 */
+        }
+        /* 标题紧凑 */
+        html.ark-layout-mobile h1 { font-size: 18px !important; }
+        html.ark-layout-mobile h2 { font-size: 16px !important; margin-top: 16px !important; }
+        html.ark-layout-mobile h3 { font-size: 14px !important; }
+        html.ark-layout-mobile h4 { font-size: 13px !important; }
+        /* API 测试器卡片：Material Card 风格 */
+        html.ark-layout-mobile .api-card {
+            padding: 12px !important;
+            margin-bottom: 12px !important;
+            border-radius: 8px !important;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.3) !important;
+        }
+        /* API 测试器输入行：垂直堆叠 */
+        html.ark-layout-mobile .api-card > .flex.items-center.space-x-4 {
+            flex-direction: column !important;
+            align-items: stretch !important;
+            gap: 8px !important;
+        }
+        html.ark-layout-mobile .api-card > .flex.items-center.space-x-4 > input,
+        html.ark-layout-mobile .api-card > .flex.items-center.space-x-4 > button {
+            width: 100% !important;
+            min-height: 40px !important;
+            font-size: 14px !important;
+        }
+        /* 响应框：固定高度，避免无限增长 */
+        html.ark-layout-mobile #response-container {
+            height: 280px !important;
+            max-height: 50vh !important;
+            overflow: auto !important;
+            font-size: 12px !important;
+            border-radius: 6px !important;
+        }
+        /* 参数表：横向滚动 */
+        html.ark-layout-mobile .param-table {
+            display: block;
+            overflow-x: auto;
+            white-space: nowrap;
+            font-size: 12px !important;
+        }
+        /* 让 api-card 块内的 ul/li 不溢出 */
+        html.ark-layout-mobile ul { padding-left: 18px; }
+        html.ark-layout-mobile li { word-break: break-all; font-size: 13px !important; }
+        html.ark-layout-mobile code { word-break: break-all; font-size: 12px !important; }
+        /* 输入框防止 iOS 缩放 */
+        html.ark-layout-mobile input,
+        html.ark-layout-mobile select,
+        html.ark-layout-mobile textarea { font-size: 14px !important; min-height: 40px; }
+        /* 通用触摸目标 */
+        html.ark-layout-mobile button { min-height: 40px; }
     </style>
+    <script src="/i18n.js?v=1"></script>
 </head>
 <body class="p-8 font-sans">
     <div class="max-w-6xl mx-auto">
-        <h1 class="text-4xl font-bold mb-2 text-cyan-400">ARK-1 Web API 文档</h1>
+        <h data-i18n="api_docs.h1"1 class="text-4xl font-bold mb-2 text-cyan-400">ARK-1 Web API 文档</h1>
         <p class="text-gray-400 mb-8">通过 HTTP GET 请求调用服务器功能。所有响应均为 JSON 格式。</p>
         
         <div class="api-card rounded-lg p-6 mb-8">
-            <h2 class="text-2xl font-semibold mb-4 text-yellow-400">实时 API 测试器</h2>
+            <h data-i18n="api_docs.h2.tester"2 class="text-2xl font-semibold mb-4 text-yellow-400">实时 API 测试器</h2>
+            <!-- 环境指示器 -->
+            <div id="env-indicator" class="mb-3 p-2 rounded-md text-sm flex items-center gap-2">
+                <span id="env-dot" class="status-dot status-gray"></span>
+                <span id="env-text" class="text-gray-400">正在检测环境...</span>
+            </div>
             <div class="flex items-center space-x-4">
                 <span class="text-gray-300 font-semibold">GET</span>
                 <input type="text" id="api-url-input" class="flex-grow bg-gray-800 border border-gray-600 rounded-md px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-cyan-500" value="/api?command=list_groups">
-                <button id="send-request-btn" class="bg-cyan-600 hover:bg-cyan-700 text-white font-bold py-2 px-4 rounded-md transition">发送请求</button>
+                <button data-i18n="btn.send_request" id="send-request-btn" class="bg-cyan-600 hover:bg-cyan-700 text-white font-bold py-2 px-4 rounded-md transition">发送请求</button>
             </div>
             <div class="mt-4">
-                <h3 class="text-lg font-semibold text-gray-300 mb-2">服务器响应:</h3>
+                <h data-i18n="api_docs.h3.response"3 class="text-lg font-semibold text-gray-300 mb-2">服务器响应:</h3>
                 <pre id="response-container" class="w-full h-96 overflow-auto p-4 rounded-md text-sm whitespace-pre-wrap"></pre>
             </div>
         </div>
@@ -56,7 +134,7 @@
         <div class="space-y-6">
             <!-- List Commands -->
             <div class="api-card rounded-lg p-6">
-                <h3 class="text-xl font-semibold mb-2 text-green-400">查询命令 (List)</h3>
+                <h data-i18n="api_docs.h3.list_cmd"3 class="text-xl font-semibold mb-2 text-green-400">查询命令 (List)</h3>
                 <p class="mb-4">用于获取好友、群聊、数据库结构等基本信息。</p>
                 <ul>
                     <li class="mb-2"><b>列出好友:</b> <code>/api?command=list_friends</code></li>
@@ -68,7 +146,7 @@
 
             <!-- Get Chat History -->
             <div class="api-card rounded-lg p-6">
-                <h3 class="text-xl font-semibold mb-2 text-green-400">获取聊天记录</h3>
+                <h data-i18n="api_docs.h3.history"3 class="text-xl font-semibold mb-2 text-green-400">获取聊天记录</h3>
                 <p class="mb-4">获取指定会话的聊天记录。</p>
                 <p class="mb-2"><b>示例:</b> <code>/api?command=get_chat_history&type=friend&id=u_...&limit=50</code></p>
                 <table class="w-full text-left param-table">
@@ -86,7 +164,7 @@
 
             <!-- Export Commands -->
             <div class="api-card rounded-lg p-6">
-                <h3 class="text-xl font-semibold mb-2 text-orange-400">导出命令 (Export)</h3>
+                <h data-i18n="api_docs.h3.export_cmd"3 class="text-xl font-semibold mb-2 text-orange-400">导出命令 (Export)</h3>
                 <p class="mb-4">触发服务器执行导出任务。这是一个同步操作，请求会等待任务完成后返回结果日志。所有参数均为可选，但必须提供 `friends` 或 `groups` 之一。</p>
                 <p class="mb-2"><b>示例:</b> <code>/api?command=export&mode=individual&friends=12345,67890&format=md&start=2023-01-01</code></p>
                 <table class="w-full text-left param-table">
@@ -107,10 +185,141 @@
             
             <!-- Other Export Commands -->
             <div class="api-card rounded-lg p-6">
-                 <h3 class="text-xl font-semibold mb-2 text-orange-400">其他导出命令</h3>
+                 <h data-i18n="api_docs.h3.export_other"3 class="text-xl font-semibold mb-2 text-orange-400">其他导出命令</h3>
                  <p class="mb-4">用于导出群成员等附加数据，或原始表数据。</p>
                  <p class="mb-2"><b>导出群成员示例:</b> <code>/api?command=export_extra&group=12345&type=members</code></p>
                  <p class="mb-2"><b>原始数据导出示例:</b> <code>/api?command=export_raw&db=nt_msg.decrypt.db&table=c2c_msg_table&columns=40050,40020</code></p>
+            </div>
+
+            <!-- v13.5+: 可选数据库联动 API -->
+            <div class="api-card rounded-lg p-6">
+                <h data-i18n="api_docs.h3.optional_db"3 class="text-xl font-semibold mb-2 text-yellow-400">可选数据库联动 API (v13.5+)</h3>
+                <p class="mb-4">用于访问可选数据库（emoji / collection / files_in_chat / rich_media）。如果对应数据库未加载，调用将返回 404 + <code>OPTIONAL_DB_NOT_LOADED</code>。这些 API 也会被 <code>list_friends</code> / <code>list_groups</code> / <code>get_chat_history</code> 内部调用以附加 <code>emoji_count</code> / <code>collection_count</code> / <code>file_count</code> / <code>attachments</code> 等联动字段。</p>
+
+                <div class="mb-6">
+                    <h data-i18n="api_docs.h4.emoji"4 class="text-lg font-semibold mb-2 text-pink-300">列出表情包 (get_emoji_list)</h4>
+                    <p class="mb-2"><b>示例:</b> <code>/api?command=get_emoji_list&type=favorite&uin=12345</code></p>
+                    <table class="w-full text-left param-table">
+                        <thead><tr><th>参数</th><th>说明</th><th>示例值</th></tr></thead>
+                        <tbody>
+                            <tr><td>command</td><td>固定为 <code>get_emoji_list</code></td><td></td></tr>
+                            <tr><td>type</td><td>类型：<code>favorite</code>（收藏）/ <code>market</code>（表情市场）/ <code>original</code>（原创），默认 <code>favorite</code></td><td><code>favorite</code></td></tr>
+                            <tr><td>uin</td><td>(可选) 拥有者 QQ/uin 过滤</td><td><code>12345</code></td></tr>
+                            <tr><td>limit</td><td>(可选) 返回上限，默认 200</td><td><code>100</code></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="mb-6">
+                    <h data-i18n="api_docs.h4.collections"4 class="text-lg font-semibold mb-2 text-pink-300">列出收藏 (get_collections)</h4>
+                    <p class="mb-2"><b>示例:</b> <code>/api?command=get_collections&source=908665306&limit=50</code></p>
+                    <table class="w-full text-left param-table">
+                        <thead><tr><th>参数</th><th>说明</th><th>示例值</th></tr></thead>
+                        <tbody>
+                            <tr><td>command</td><td>固定为 <code>get_collections</code></td><td></td></tr>
+                            <tr><td>sender_uin</td><td>(可选) 发送者 uin 过滤</td><td><code>12345</code></td></tr>
+                            <tr><td>source</td><td>(可选) 来源群号/好友 QQ 过滤（对应 <code>"40004"</code>）</td><td><code>908665306</code></td></tr>
+                            <tr><td>limit</td><td>(可选) 返回上限，默认 50</td><td><code>100</code></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="mb-6">
+                    <h data-i18n="api_docs.h4.chat_files"4 class="text-lg font-semibold mb-2 text-pink-300">列出聊天中文件 (get_chat_files)</h4>
+                    <p class="mb-2"><b>按 msgid 查询示例:</b> <code>/api?command=get_chat_files&msgid=6993685690149244425</code></p>
+                    <p class="mb-2"><b>按 peer_uid 查询示例:</b> <code>/api?command=get_chat_files&peer_uid=g_xxxxx&limit=50</code></p>
+                    <table class="w-full text-left param-table">
+                        <thead><tr><th>参数</th><th>说明</th><th>示例值</th></tr></thead>
+                        <tbody>
+                            <tr><td>command</td><td>固定为 <code>get_chat_files</code></td><td></td></tr>
+                            <tr><td>msgid</td><td>(与 peer_uid 二选一) 消息 rowid，关联 <code>nt_msg.db</code></td><td><code>6993685690149244425</code></td></tr>
+                            <tr><td>peer_uid</td><td>(与 msgid 二选一) 会话 UID（群/好友）</td><td><code>g_xxxxx</code></td></tr>
+                            <tr><td>limit</td><td>(可选) 返回上限，默认 200</td><td><code>100</code></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="mb-6">
+                    <h data-i18n="api_docs.h4.downloaded"4 class="text-lg font-semibold mb-2 text-pink-300">列出已下载文件 (get_downloaded_files)</h4>
+                    <p class="mb-2"><b>示例:</b> <code>/api?command=get_downloaded_files&peer_uid=g_xxxxx&limit=100</code></p>
+                    <table class="w-full text-left param-table">
+                        <thead><tr><th>参数</th><th>说明</th><th>示例值</th></tr></thead>
+                        <tbody>
+                            <tr><td>command</td><td>固定为 <code>get_downloaded_files</code></td><td></td></tr>
+                            <tr><td>peer_uid</td><td>(可选) 会话 UID 过滤</td><td><code>g_xxxxx</code></td></tr>
+                            <tr><td>limit</td><td>(可选) 返回上限，默认 200</td><td><code>100</code></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Database Management -->
+            <div class="api-card rounded-lg p-6">
+                <h data-i18n="api_docs.h3.db_mgmt"3 class="text-xl font-semibold mb-2 text-cyan-400">数据库管理 (Database Management)</h3>
+                <p class="mb-4">用于查看数据库状态、浏览表数据、执行 SQL 和修改数据库内容。</p>
+                
+                <div class="mb-6">
+                    <h data-i18n="api_docs.h4.db_status"4 class="text-lg font-semibold mb-2 text-pink-300">获取数据库状态</h4>
+                    <p class="mb-2"><b>示例:</b> <code>/api?command=get_db_status</code></p>
+                    <p>返回所有数据库的文件大小、表数量、读写状态和健康状态。</p>
+                </div>
+                
+                <div class="mb-6">
+                    <h data-i18n="api_docs.h4.db_tables"4 class="text-lg font-semibold mb-2 text-pink-300">列出数据库表</h4>
+                    <p class="mb-2"><b>示例:</b> <code>/api?command=list_tables&db=nt_msg.decrypt.db</code></p>
+                    <table class="w-full text-left param-table">
+                        <thead><tr><th>参数</th><th>说明</th><th>示例值</th></tr></thead>
+                        <tbody>
+                            <tr><td>command</td><td>固定为 <code>list_tables</code></td><td></td></tr>
+                            <tr><td>db</td><td>数据库文件名</td><td><code>nt_msg.decrypt.db</code></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div class="mb-6">
+                    <h data-i18n="api_docs.h4.db_table_data"4 class="text-lg font-semibold mb-2 text-pink-300">获取表数据 (分页)</h4>
+                    <p class="mb-2"><b>示例:</b> <code>/api?command=get_table_data&db=nt_msg.decrypt.db&table=c2c_msg_table&page=1&page_size=200</code></p>
+                    <table class="w-full text-left param-table">
+                        <thead><tr><th>参数</th><th>说明</th><th>示例值</th></tr></thead>
+                        <tbody>
+                            <tr><td>command</td><td>固定为 <code>get_table_data</code></td><td></td></tr>
+                            <tr><td>db</td><td>数据库文件名</td><td><code>nt_msg.decrypt.db</code></td></tr>
+                            <tr><td>table</td><td>表名</td><td><code>c2c_msg_table</code></td></tr>
+                            <tr><td>page</td><td>(可选) 页码，默认 1</td><td><code>1</code></td></tr>
+                            <tr><td>page_size</td><td>(可选) 每页行数，默认 200，最大 1000</td><td><code>200</code></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div class="mb-6">
+                    <h data-i18n="api_docs.h4.db_update_cell"4 class="text-lg font-semibold mb-2 text-pink-300">更新单元格</h4>
+                    <p class="mb-2"><b>示例:</b> <code>/api?command=update_cell&db=nt_msg.decrypt.db&table=c2c_msg_table&rowid=123&column=40010&value=hello</code></p>
+                    <table class="w-full text-left param-table">
+                        <thead><tr><th>参数</th><th>说明</th><th>示例值</th></tr></thead>
+                        <tbody>
+                            <tr><td>command</td><td>固定为 <code>update_cell</code></td><td></td></tr>
+                            <tr><td>db</td><td>数据库文件名</td><td><code>nt_msg.decrypt.db</code></td></tr>
+                            <tr><td>table</td><td>表名</td><td><code>c2c_msg_table</code></td></tr>
+                            <tr><td>rowid</td><td>行ID (从 get_table_data 的 __ark_rowid__ 获取)</td><td><code>123</code></td></tr>
+                            <tr><td>column</td><td>列名</td><td><code>40010</code></td></tr>
+                            <tr><td>value</td><td>新值，使用 <code>null</code> 表示空值</td><td><code>hello</code></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div class="mb-6">
+                    <h data-i18n="api_docs.h4.db_run_sql"4 class="text-lg font-semibold mb-2 text-pink-300">执行 SQL 语句</h4>
+                    <p class="mb-2"><b>查询示例:</b> <code>/api?command=execute_sql&db=nt_msg.decrypt.db&sql=SELECT * FROM c2c_msg_table LIMIT 10</code></p>
+                    <p class="mb-2"><b>修改示例:</b> <code>/api?command=execute_sql&db=nt_msg.decrypt.db&sql=UPDATE c2c_msg_table SET 40010='new' WHERE rowid=1</code></p>
+                    <table class="w-full text-left param-table">
+                        <thead><tr><th>参数</th><th>说明</th><th>示例值</th></tr></thead>
+                        <tbody>
+                            <tr><td>command</td><td>固定为 <code>execute_sql</code></td><td></td></tr>
+                            <tr><td>db</td><td>数据库文件名</td><td><code>nt_msg.decrypt.db</code></td></tr>
+                            <tr><td>sql</td><td>SQL 语句 (SELECT/INSERT/UPDATE/DELETE/PRAGMA 等)</td><td><code>SELECT * FROM ...</code></td></tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
     </div>
@@ -120,20 +329,118 @@
             const urlInput = document.getElementById('api-url-input');
             const sendBtn = document.getElementById('send-request-btn');
             const responseContainer = document.getElementById('response-container');
+            const envDot = document.getElementById('env-dot');
+            const envText = document.getElementById('env-text');
+
+            // ========== 环境检测 ==========
+            function detectEnvironment() {
+                const cfg = window.ARK1_CONFIG || {};
+                const isHttps = window.location.protocol === 'https:';
+                const isLocalhost = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
+                const hasToken = !!cfg.authToken;
+                const serverHostIsRemote = cfg.serverHost && !cfg.serverHost.startsWith('localhost') && !cfg.serverHost.startsWith('127.');
+
+                let mode, color, desc;
+                if (isLocalhost && !serverHostIsRemote) {
+                    mode = 'LOCAL';
+                    color = 'status-green';
+                    desc = '本机访问 - 无需 token，所有 API 都可以直接调用';
+                } else if (hasToken) {
+                    mode = 'REMOTE_AUTHED';
+                    color = 'status-green';
+                    desc = `远程访问 (${cfg.serverHost || window.location.hostname}) - 已自动注入 token`;
+                } else {
+                    mode = 'REMOTE_NOAUTH';
+                    color = 'status-orange';
+                    desc = `远程访问 (${cfg.serverHost || window.location.hostname}) - 需要 token 才能调用受限 API`;
+                }
+
+                envDot.className = 'status-dot ' + color;
+                envText.innerHTML = `<strong>${mode}</strong> · ${desc}`;
+                return { mode, isLocalhost, hasToken };
+            }
+            const envInfo = detectEnvironment();
+            console.log('[API Docs] 环境:', envInfo);
 
             const sendRequest = async () => {
-                const url = urlInput.value;
-                if (!url.startsWith('/api')) {
-                    responseContainer.textContent = JSON.stringify({ error: "URL必须以 /api 开头" }, null, 2);
-                    return;
+                let url = urlInput.value.trim();
+                const cfg = window.ARK1_CONFIG || {};
+                // 自动注入 token（如果URL没有且存在token）
+                if (cfg.authToken && !/[?&]token=/.test(url)) {
+                    url += (url.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(cfg.authToken);
+                }
+                // 智能补全：相对路径以 /api 开头
+                if (!url.startsWith('http://') && !url.startsWith('https://')) {
+                    if (!url.startsWith('/')) {
+                        url = '/' + url;
+                    }
+                    if (!url.startsWith('/api')) {
+                        url = '/api' + (url.startsWith('/') ? '' : '/') + url.replace(/^\/+/, '');
+                    }
+                    url = (cfg.httpBase || window.location.origin) + url;
+                } else {
+                    // 已经是完整 URL，检查路径是否包含 /api
+                    const pathStart = url.indexOf('/', url.indexOf('//') + 2);
+                    if (pathStart === -1 || !url.substring(pathStart).startsWith('/api')) {
+                        responseContainer.textContent = JSON.stringify({ error: "URL必须指向 /api 路径，例如：http://host:port/api?command=..." }, null, 2);
+                        return;
+                    }
                 }
                 
                 responseContainer.textContent = '正在请求...';
-                
+
                 try {
                     const response = await fetch(url);
-                    const data = await response.json();
-                    responseContainer.textContent = JSON.stringify(data, null, 2);
+                    const contentType = response.headers.get('Content-Type') || '';
+                    const contentDisposition = response.headers.get('Content-Disposition') || '';
+                    // 1) JSON 响应：直接解析并美化显示
+                    if (contentType.includes('application/json')) {
+                        const data = await response.json();
+                        responseContainer.textContent = JSON.stringify(data, null, 2);
+                    }
+                    // 2) 文件下载响应（Content-Disposition: attachment 或非 JSON 的二进制/文本）
+                    else if (contentDisposition.includes('attachment') ||
+                             contentType.startsWith('text/') ||
+                             contentType === 'application/octet-stream' ||
+                             (!contentType.includes('json') && !contentType.includes('html'))) {
+                        // 尝试提取文件名
+                        let filename = '';
+                        const m = contentDisposition.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i);
+                        if (m) filename = m[1];
+                        const buf = await response.arrayBuffer();
+                        const sizeKB = (buf.byteLength / 1024).toFixed(2);
+                        // 文本类内容：显示前 2KB 预览 + 提示
+                        if (contentType.startsWith('text/') || contentType.includes('markdown') || contentType.includes('csv')) {
+                            const decoder = new TextDecoder('utf-8');
+                            const text = decoder.decode(buf);
+                            const preview = text.length > 2048 ? text.substring(0, 2048) + '\n\n... (已截断，完整内容已通过 Content-Disposition 下载)' : text;
+                            responseContainer.textContent =
+                                `[文件下载响应]\n` +
+                                `Content-Type: ${contentType}\n` +
+                                (filename ? `文件名: ${filename}\n` : '') +
+                                `大小: ${sizeKB} KB\n` +
+                                (response.ok ? '状态: 200 (成功)\n' : `状态: ${response.status}\n`) +
+                                `\n--- 文本预览（前 2KB）---\n\n` +
+                                preview;
+                        } else {
+                            // 二进制：仅显示元信息
+                            const bytes = new Uint8Array(buf).slice(0, 16);
+                            const hex = Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join(' ');
+                            responseContainer.textContent =
+                                `[二进制文件下载响应]\n` +
+                                `Content-Type: ${contentType}\n` +
+                                (filename ? `文件名: ${filename}\n` : '') +
+                                `大小: ${sizeKB} KB\n` +
+                                (response.ok ? '状态: 200 (成功)\n' : `状态: ${response.status}\n`) +
+                                `前 16 字节 (hex): ${hex}\n` +
+                                `\n注意: 浏览器访问此 URL 会触发文件下载，api-docs 不直接显示二进制内容。`;
+                        }
+                    }
+                    // 3) 其他（HTML 错误页等）：显示原始文本
+                    else {
+                        const text = await response.text();
+                        responseContainer.textContent = `[非 JSON 响应 (Content-Type: ${contentType})]\n\n` + text;
+                    }
                 } catch (error) {
                     responseContainer.textContent = JSON.stringify({ error: "请求失败", details: error.message }, null, 2);
                 }

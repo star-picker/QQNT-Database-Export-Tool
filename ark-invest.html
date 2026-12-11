@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ARK-1 实时聊天记录分析器</title>
+    <script src="/connection.js?v=7"></script>
+    <title data-i18n="ark_invest.title">ARK-1 实时聊天记录分析器</title>
     <link rel="icon" href="/lib/icon.ico" type="image/png">
     <!-- [修复] 使用本地lib库替换CDN -->
     <script src="/lib/tailwind.min.js"></script>
@@ -145,7 +146,9 @@
         #chat-records-container {
             overflow-y: scroll;
         }
+
     </style>
+    <script src="/i18n.js?v=1"></script>
 </head>
 <body class="dark">
     <div class="main-grid">
@@ -153,21 +156,21 @@
         <div id="left-panel" class="panel border-r flex flex-col resizable-panel min-w-[280px]">
             <div class="p-4 themed-border border-b sticky top-0 themed-bg-sticky z-10">
                 <div class="flex justify-between items-center mb-2">
-                    <h2 class="text-xl font-bold">ARK-1 | 联系人</h2>
+                    <h data-i18n="ark_invest.h2.contacts"2 class="text-xl font-bold">ARK-1 | 联系人</h2>
                     <div class="flex items-center space-x-2 text-sm">
                         <span id="status-dot" class="status-dot status-disconnected"></span>
                         <span id="connection-status">未连接</span>
                     </div>
                 </div>
                 <div class="flex space-x-2 mb-2">
-                    <button id="show-friends-btn" class="bg-blue-600 flex-1 px-3 py-1 rounded-md text-sm">好友</button>
-                    <button id="show-groups-btn" class="bg-gray-600 flex-1 px-3 py-1 rounded-md text-sm">群聊</button>
+                    <button data-i18n="nav.friends" id="show-friends-btn" class="bg-blue-600 flex-1 px-3 py-1 rounded-md text-sm">好友</button>
+                    <button data-i18n="nav.groups" id="show-groups-btn" class="bg-gray-600 flex-1 px-3 py-1 rounded-md text-sm">群聊</button>
                 </div>
                  <div id="list-controls" class="flex space-x-2 mb-2">
-                    <button id="expand-all-btn" class="flex-1 themed-button text-xs px-2 py-1 rounded-md">全部展开</button>
-                    <button id="collapse-all-btn" class="flex-1 themed-button text-xs px-2 py-1 rounded-md">全部收起</button>
+                    <button data-i18n="nav.expand_all" id="expand-all-btn" class="flex-1 themed-button text-xs px-2 py-1 rounded-md">全部展开</button>
+                    <button data-i18n="nav.collapse_all" id="collapse-all-btn" class="flex-1 themed-button text-xs px-2 py-1 rounded-md">全部收起</button>
                 </div>
-                <input type="text" id="search-contact" placeholder="搜索联系人..." class="w-full themed-input rounded-md px-3 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <input data-i18n-placeholder="nav.search.placeholder" type="text" id="search-contact" placeholder="搜索联系人..." class="w-full themed-input rounded-md px-3 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
             </div>
             <div id="contact-list" class="flex-grow overflow-y-auto p-2">
                 <div class="text-center p-8 text-gray-400">正在连接服务器...</div>
@@ -178,7 +181,7 @@
         <main id="main-content" class="overflow-y-auto p-6 relative">
             <div id="welcome-screen" class="flex flex-col items-center justify-center h-full text-center">
                  <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 text-muted mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 012-2h2a2 2 0 012 2v6m-8-10V5a2 2 0 012-2h4a2 2 0 012 2v4m-8 0a2 2 0 002 2h4a2 2 0 002-2m-8 0H5a2 2 0 00-2 2v6a2 2 0 002 2h14a2 2 0 002-2v-6a2 2 0 00-2-2h-1m-4-10l-4 4m0 0l4 4m-4-4h12"/></svg>
-                <h1 class="text-3xl font-bold mb-2 text-muted">ARK-1 实时聊天分析器</h1>
+                <h data-i18n="ark_invest.h1"1 class="text-3xl font-bold mb-2 text-muted">ARK-1 实时聊天分析器</h1>
                 <p class="text-lg text-muted">请从左侧选择一个会话以开始分析。</p>
             </div>
             
@@ -199,55 +202,55 @@
                 <!-- Statistics Section -->
                 <div id="statisticsSection" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
                     <div class="stat-card p-5 rounded-lg shadow-sm">
-                        <h2 class="text-xl font-semibold mb-2">总消息数量</h2>
+                        <h data-i18n="ark_invest.metric.total_msgs"2 class="text-xl font-semibold mb-2">总消息数量</h2>
                         <p id="totalMessages" class="text-3xl font-bold"></p>
                     </div>
                     <div class="stat-card-green p-5 rounded-lg shadow-sm">
-                        <h2 class="text-xl font-semibold mb-2">总聊天天数</h2>
+                        <h data-i18n="ark_invest.metric.total_days"2 class="text-xl font-semibold mb-2">总聊天天数</h2>
                         <p id="totalDays" class="text-3xl font-bold"></p>
                     </div>
                     <div class="stat-card-purple p-5 rounded-lg shadow-sm">
-                        <h2 class="text-xl font-semibold mb-2">平均每日消息</h2>
+                        <h data-i18n="ark_invest.metric.avg_daily"2 class="text-xl font-semibold mb-2">平均每日消息</h2>
                         <p id="avgDailyMessages" class="text-3xl font-bold"></p>
                     </div>
                 </div>
 
                  <!-- Charts Section -->
                 <div class="panel p-4 rounded-lg mb-8">
-                    <h2 class="text-2xl font-semibold mb-4">聊天数据可视化</h2>
+                    <h data-i18n="ark_invest.section.viz"2 class="text-2xl font-semibold mb-4">聊天数据可视化</h2>
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div class="panel p-4 rounded-lg shadow-inner relative">
-                            <h3 class="text-xl font-semibold mb-2">逐月聊天消息统计</h3>
+                            <h data-i18n="ark_invest.viz.monthly"3 class="text-xl font-semibold mb-2">逐月聊天消息统计</h3>
                             <button class="absolute top-4 right-4 text-muted hover:text-white chart-options-button" data-chart-id="month-count" data-chart-options="bar,line"><i class="fas fa-cog"></i></button>
                             <div id="echarts-month-count" class="chart-container"></div>
                         </div>
                         <div class="panel p-4 rounded-lg shadow-inner relative">
-                            <h3 class="text-xl font-semibold mb-2">聊天频率 (小时分布)</h3>
+                            <h data-i18n="ark_invest.viz.hourly"3 class="text-xl font-semibold mb-2">聊天频率 (小时分布)</h3>
                             <button class="absolute top-4 right-4 text-muted hover:text-white chart-options-button" data-chart-id="hours" data-chart-options="bar,line,pie"><i class="fas fa-cog"></i></button>
                             <div id="echarts-hours" class="chart-container"></div>
                         </div>
                         <div class="panel p-4 rounded-lg shadow-inner relative">
-                            <h3 class="text-xl font-semibold mb-2">星期分布图</h3>
+                            <h data-i18n="ark_invest.viz.weekday"3 class="text-xl font-semibold mb-2">星期分布图</h3>
                             <button class="absolute top-4 right-4 text-muted hover:text-white chart-options-button" data-chart-id="weekday" data-chart-options="pie,bar,line"><i class="fas fa-cog"></i></button>
                             <div id="echarts-weekday" class="chart-container"></div>
                         </div>
                          <div class="panel p-4 rounded-lg shadow-inner relative">
-                            <h3 class="text-xl font-semibold mb-2">消息类型占比</h3>
+                            <h data-i18n="ark_invest.viz.type_dist"3 class="text-xl font-semibold mb-2">消息类型占比</h3>
                             <button class="absolute top-4 right-4 text-muted hover:text-white chart-options-button" data-chart-id="types" data-chart-options="pie,bar"><i class="fas fa-cog"></i></button>
                             <div id="echarts-types" class="chart-container"></div>
                         </div>
                         <div class="panel p-4 rounded-lg shadow-inner relative">
-                            <h3 class="text-xl font-semibold mb-2">双方消息占比</h3>
+                            <h data-i18n="ark_invest.viz.sides"3 class="text-xl font-semibold mb-2">双方消息占比</h3>
                             <button class="absolute top-4 right-4 text-muted hover:text-white chart-options-button" data-chart-id="sender" data-chart-options="pie,bar"><i class="fas fa-cog"></i></button>
                             <div id="echarts-sender" class="chart-container"></div>
                         </div>
                         <div class="panel p-4 rounded-lg shadow-inner relative">
-                            <h3 class="text-xl font-semibold mb-2">高频词云</h3>
+                            <h data-i18n="ark_invest.viz.wordcloud"3 class="text-xl font-semibold mb-2">高频词云</h3>
                              <button class="absolute top-4 right-4 text-muted hover:text-white chart-options-button" data-chart-id="wordcloud" data-chart-options=""><i class="fas fa-cog"></i></button>
                             <div id="echarts-wordcloud" class="chart-container"></div>
                         </div>
                         <div class="panel p-4 rounded-lg shadow-inner col-span-full relative">
-                            <h3 class="text-xl font-semibold mb-2">日历热力图 (年度消息分布)</h3>
+                            <h data-i18n="ark_invest.viz.calendar"3 class="text-xl font-semibold mb-2">日历热力图 (年度消息分布)</h3>
                             <div class="absolute top-4 right-4 flex items-center space-x-2">
                                 <label for="calendarYearSelect" class="text-sm">年份:</label>
                                 <select id="calendarYearSelect" class="p-1 themed-input rounded-md text-sm focus:ring-blue-500 focus:border-blue-500"></select>
@@ -260,7 +263,7 @@
 
                 <!-- Member Activity Section (for large groups) -->
                 <div id="memberActivitySection" class="panel p-4 rounded-lg mb-8 hidden">
-                    <h2 class="text-2xl font-semibold mb-4">成员活跃度排行</h2>
+                    <h data-i18n="ark_invest.members.ranking"2 class="text-2xl font-semibold mb-4">成员活跃度排行</h2>
                     <p class="text-muted mb-4 text-sm">对超过50人的大型群聊启用。统计分析群成员的消息数量和最后发言时间。</p>
                     <div class="overflow-y-auto max-h-96 themed-border border rounded-lg">
                         <table class="min-w-full">
@@ -279,15 +282,26 @@
 
                 <!-- Chat Records Section -->
                 <div class="panel p-4 rounded-lg mb-8">
-                     <h2 class="text-2xl font-semibold mb-4">聊天记录详情</h2>
-                    <div class="flex flex-col md:flex-row gap-4 mb-4">
-                        <input type="text" id="searchInput" placeholder="搜索聊天记录..." class="flex-grow p-3 themed-input rounded-lg focus:ring-2 focus:ring-blue-500"/>
-                        <input type="date" id="startDateInput" class="p-3 themed-input rounded-lg"/>
-                        <input type="date" id="endDateInput" class="p-3 themed-input rounded-lg"/>
-                        <button id="searchButton" class="px-6 py-2 bg-indigo-600 text-white rounded-full shadow-md hover:bg-indigo-700">搜索</button>
-                        <button id="exportFilteredButton" class="px-6 py-2 bg-teal-600 text-white rounded-full shadow-md hover:bg-teal-700">导出当前记录</button>
+                     <h data-i18n="ark_invest.details.title"2 class="text-2xl font-semibold mb-4">聊天记录详情</h2>
+                    <div class="flex flex-col gap-3 mb-4">
+                        <input data-i18n-placeholder="ark_invest.details.search_placeholder" type="text" id="searchInput" placeholder="搜索聊天记录..." class="w-full p-3 themed-input rounded-lg focus:ring-2 focus:ring-blue-500"/>
+                        <!-- 时间选择器：同行（开始 / 结束） -->
+                        <div class="flex flex-row gap-2">
+                            <div class="flex-1">
+                                <label data-i18n="label.start_date" for="startDateInput" class="text-xs text-muted block mb-1">开始日期</label>
+                                <input type="date" id="startDateInput" class="w-full p-3 themed-input rounded-lg"/>
+                            </div>
+                            <div class="flex-1">
+                                <label data-i18n="label.end_date" for="endDateInput" class="text-xs text-muted block mb-1">结束日期</label>
+                                <input type="date" id="endDateInput" class="w-full p-3 themed-input rounded-lg"/>
+                            </div>
+                        </div>
+                        <div class="flex flex-row gap-2">
+                            <button data-i18n="btn.search" id="searchButton" class="flex-1 px-6 py-3 bg-indigo-600 text-white rounded-full shadow-md hover:bg-indigo-700 font-medium">搜索</button>
+                            <button data-i18n="ark_invest.btn.export_current" id="exportFilteredButton" class="flex-1 px-6 py-3 bg-teal-600 text-white rounded-full shadow-md hover:bg-teal-700 font-medium">导出当前记录</button>
+                        </div>
                     </div>
-                    <div id="chat-records-container" class="max-h-96 themed-border border rounded-lg relative">
+                    <div id="chat-records-container" class="max-h-96 themed-border border rounded-lg relative overflow-y-auto" style="-webkit-overflow-scrolling: touch;">
                         <div id="chat-records-sizer" style="position: relative; overflow: hidden; width: 100%; height: 0;">
                             <table class="min-w-full" style="position: absolute; top: 0; left: 0; width: 100%;">
                                 <thead class="sticky top-0">
@@ -305,24 +319,24 @@
 
                 <!-- Chat Time Group Analysis Section -->
                 <div class="panel p-4 rounded-lg mb-8">
-                    <h2 class="text-2xl font-semibold mb-4">聊天记录时间组分析</h2>
+                    <h data-i18n="ark_invest.time_group.title"2 class="text-2xl font-semibold mb-4">聊天记录时间组分析</h2>
                     <p class="text-muted mb-4 text-sm">此图表将聊天记录按连续时间段分组，每个圆点代表一个聊天时间组。圆点越大表示该时间组内的消息越多，越靠近中心表示该时间组越活跃。双击圆点查看该时间段内的详细聊天记录。</p>
                     <div id="chatTimeGroupGraph" class="p-4 themed-bg-sticky rounded-lg themed-border border"></div>
                 </div>
                 
                 <!-- Export Section -->
                 <div id="exportAllSection" class="panel p-4 rounded-lg">
-                     <h2 class="text-2xl font-semibold mb-4">数据导出</h2>
+                     <h data-i18n="ark_invest.data_export.title"2 class="text-2xl font-semibold mb-4">数据导出</h2>
                      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                        <button data-export="daily" class="themed-button p-2 rounded-full">导出每日消息统计 (CSV)</button>
-                        <button data-export="monthly" class="themed-button p-2 rounded-full">导出逐月聊天统计 (CSV)</button>
-                        <button data-export="hourly" class="themed-button p-2 rounded-full">导出聊天频率 (CSV)</button>
-                        <button data-export="weekday" class="themed-button p-2 rounded-full">导出星期分布 (CSV)</button>
-                        <button data-export="types" class="themed-button p-2 rounded-full">导出消息类型占比 (CSV)</button>
-                        <button data-export="sender" class="themed-button p-2 rounded-full">导出双方消息占比 (CSV)</button>
-                        <button data-export="wordcloud" class="themed-button p-2 rounded-full">导出高频词云数据 (CSV)</button>
-                        <button data-export="timegroup" class="themed-button p-2 rounded-full">导出聊天时间组数据 (CSV)</button>
-                        <button id="exportAllAnalysisDataButton" class="px-6 py-2 bg-pink-600 text-white rounded-full shadow-md hover:bg-pink-700 col-span-full">导出所有分析数据 (JSON)</button>
+                        <button data-i18n="ark_invest.export.daily_csv" data-export="daily" class="themed-button p-2 rounded-full">导出每日消息统计 (CSV)</button>
+                        <button data-i18n="ark_invest.export.monthly_csv" data-export="monthly" class="themed-button p-2 rounded-full">导出逐月聊天统计 (CSV)</button>
+                        <button data-i18n="ark_invest.export.hourly_csv" data-export="hourly" class="themed-button p-2 rounded-full">导出聊天频率 (CSV)</button>
+                        <button data-i18n="ark_invest.export.weekday_csv" data-export="weekday" class="themed-button p-2 rounded-full">导出星期分布 (CSV)</button>
+                        <button data-i18n="ark_invest.export.type_csv" data-export="types" class="themed-button p-2 rounded-full">导出消息类型占比 (CSV)</button>
+                        <button data-i18n="ark_invest.export.sides_csv" data-export="sender" class="themed-button p-2 rounded-full">导出双方消息占比 (CSV)</button>
+                        <button data-i18n="ark_invest.export.wordcloud_csv" data-export="wordcloud" class="themed-button p-2 rounded-full">导出高频词云数据 (CSV)</button>
+                        <button data-i18n="ark_invest.export.timegroup_csv" data-export="timegroup" class="themed-button p-2 rounded-full">导出聊天时间组数据 (CSV)</button>
+                        <button data-i18n="ark_invest.export.all_json" id="exportAllAnalysisDataButton" class="px-6 py-2 bg-pink-600 text-white rounded-full shadow-md hover:bg-pink-700 col-span-full">导出所有分析数据 (JSON)</button>
                     </div>
                 </div>
             </div>
@@ -418,20 +432,95 @@
 
         // --- WebSocket & 数据处理 ---
         function connect() {
-            ws = new WebSocket('ws://localhost:8765');
-            ws.onopen = () => {
-                updateConnectionStatus(true);
-                ws.send(JSON.stringify({ command: 'get_initial_data' }));
+            const cfg = window.ARK1_CONFIG || {};
+            const wsURL = cfg.wsURL || 'ws://localhost:8765';
+            const token = cfg.authToken || '';
+            console.log('[WebSocket] 连接到:', wsURL, token ? '(已设置 token)' : '(无 token)');
+            showDebug(`连接中: ${wsURL.replace('ws://', '')}...`);
+            const myWs = new WebSocket(wsURL);  // 用局部变量，避免覆盖全局 ws
+            ws = myWs;
+            let authState = token ? 'pending' : 'authenticated';
+
+            myWs.onopen = () => {
+                if (authState === 'pending') {
+                    showDebug('已连接，等待认证...');
+                    myWs.send(JSON.stringify({ token: token }));
+                } else {
+                    if (myWs === ws) {
+                        updateConnectionStatus(true);
+                        showDebug('已连接 (本机)');
+                    }
+                    myWs.send(JSON.stringify({ command: 'get_initial_data' }));
+                    authState = 'done';
+                }
             };
-            ws.onmessage = (event) => handleServerMessage(JSON.parse(event.data));
-            ws.onclose = () => {
+            myWs.onmessage = (event) => {
+                if (myWs !== ws) return;  // 忽略旧连接的消息
+                try {
+                    const msg = JSON.parse(event.data);
+                    if (msg.type === 'auth_error') {
+                        // 收到 auth_error：清除 localStorage 并彻底停止重连
+                        authState = 'failed';
+                        updateConnectionStatus(false);
+                        console.error('认证失败:', msg.message);
+                        showDebug('认证失败: ' + (msg.message || '令牌无效'), true);
+                        if (window.ARK1_CONFIG && window.ARK1_CONFIG.clearServer) {
+                            window.ARK1_CONFIG.clearServer();
+                        }
+                        if (window.ARK1_CONFIG && window.ARK1_CONFIG.showAuthErrorBanner) {
+                            window.ARK1_CONFIG.showAuthErrorBanner(msg.message || '访问令牌已过期或不匹配');
+                        }
+                        return;
+                    }
+                    if (msg.type === 'auth_success') {
+                        authState = 'done';
+                        updateConnectionStatus(true);
+                        showDebug('已认证 ✓');
+                        myWs.send(JSON.stringify({ command: 'get_initial_data' }));
+                        return;
+                    }
+                    if (msg.type === 'initial_data') {
+                        // 业务数据到达后，移除调试横幅
+                        setTimeout(() => {
+                            const el = document.getElementById('ark-debug-banner');
+                            if (el) el.remove();
+                        }, 1500);
+                    }
+                    handleServerMessage(msg);
+                } catch (e) {
+                    console.error('消息解析失败:', e);
+                    showDebug('消息解析失败: ' + e.message, true);
+                }
+            };
+            myWs.onclose = (e) => {
+                if (myWs !== ws) return;  // 旧连接关闭，不触发重连
+                if (authState === 'failed') {
+                    // 认证失败被处理过，不再重连
+                    updateConnectionStatus(false);
+                    return;
+                }
                 updateConnectionStatus(false);
+                showDebug('已断开 (code=' + e.code + ')，3秒后重连...', true);
                 setTimeout(connect, 3000);
             };
-            ws.onerror = (error) => {
+            myWs.onerror = (error) => {
                 console.error('WebSocket error:', error);
-                ws.close();
+                showDebug('WebSocket 错误 (请检查网络)', true);
+                myWs.close();
             };
+        }
+
+        // 在页面顶部显示连接调试信息（便于远程设备诊断）
+        function showDebug(msg, isError = false) {
+            let el = document.getElementById('ark-debug-banner');
+            if (!el) {
+                el = document.createElement('div');
+                el.id = 'ark-debug-banner';
+                el.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:9999;padding:4px 12px;font-size:12px;font-family:monospace;text-align:center;background:#333;color:#fff;';
+                document.body.insertBefore(el, document.body.firstChild);
+            }
+            el.textContent = msg;
+            el.style.background = isError ? '#dc3545' : '#007bff';
         }
 
         function updateConnectionStatus(isConnected) {

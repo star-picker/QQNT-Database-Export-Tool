@@ -1,25 +1,49 @@
 # -*- mode: python ; coding: utf-8 -*-
+"""
+PyInstaller build spec for ARK-1.
+
+Usage:
+    pyinstaller --clean --noconfirm build.spec
+
+The resulting executable is dist/ARK-1(.exe).
+"""
 
 block_cipher = None
 
+datas = [
+    ('index.html', '.'),
+    ('ark-invest.html', '.'),
+    ('api_docs.html', '.'),
+    ('db_editor.html', '.'),
+    ('server_info.html', '.'),
+    ('vision.html', '.'),
+    ('connection.js', '.'),
+    ('html_templates', 'html_templates'),
+    ('export_config.json', '.'),
+    ('lib', 'lib'),
+]
+
 a = Analysis(
-    ['server.py'],  # 你的主程序文件名
+    ['server.py'],
     pathex=[],
     binaries=[],
-    datas=[
-        ('index.html', '.'),
-        ('ark-invest.html', '.'),
-        ('api_docs.html','.'),
-        ('html_templates', 'html_templates'),
-        ('export_config.json', '.'),
-        ('lib', 'lib'),
-        ('icon.ico', '.')
+    datas=datas,
+    hiddenimports=[
+        'websockets.legacy',
+        'websockets.legacy.client',
+        'websockets.legacy.server',
+        'blackboxprotobuf',
     ],
-    hiddenimports=['websockets.legacy', 'websockets.legacy.client', 'websockets.legacy.server','blackboxprotobuf'],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=[],
+    excludes=[
+        'tkinter',
+        'pytest',
+        'unittest',
+        'matplotlib',
+        'numpy',
+    ],
     win_no_prefer_redirects=False,
     win_private_assemblies=False,
     cipher=block_cipher,
@@ -34,18 +58,18 @@ exe = EXE(
     a.zipfiles,
     a.datas,
     [],
-    name='QQ聊天记录导出工具',  # 生成的exe文件名
+    name='ARK-1',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
     upx=True,
     upx_exclude=[],
     runtime_tmpdir=None,
-    console=True,         # 设置为True，保留命令行窗口，方便查看日志和错误
+    console=True,
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon='icon.ico',            # 你可以指定一个.ico文件作为图标
+    icon='lib/icon.ico',
 )

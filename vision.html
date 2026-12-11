@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ARK VISION - 系统状态仪表盘</title>
+<link rel="icon" href="/lib/icon.ico" type="image/png">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg-primary: #1f2937;
+  --bg-secondary: #111827;
+  --bg-card: #374151;
+  --bg-card-hover: #3f4754;
+  --border: #4b5563;
+  --text-primary: #e5e7eb;
+  --text-secondary: #9ca3af;
+  --text-muted: #6b7280;
+  --status-healthy: #10b981;
+  --status-warning: #f59e0b;
+  --status-error: #ef4444;
+  --status-unknown: #6b7280;
+  --status-disabled: #60a5fa;
+  --accent: #3b82f6;
+  --shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  min-height: 100vh;
+  line-height: 1.5;
+}
+
+/* === 顶部 Header === */
+.header {
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+  padding: 12px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: var(--shadow);
+}
+
+.header-left { display: flex; align-items: center; gap: 16px; }
+.header-logo {
+  width: 36px; height: 36px;
+  background: linear-gradient(135deg, #3b82f6, #1e40af);
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; font-weight: 700;
+}
+.header-title h1 { font-size: 18px; font-weight: 600; }
+.header-title .subtitle { font-size: 12px; color: var(--text-secondary); }
+
+.header-right { display: flex; align-items: center; gap: 20px; }
+.clock { font-size: 14px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.stream-status {
+  display: flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 12px;
+  background: var(--bg-card); font-size: 12px;
+}
+.stream-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--status-unknown);
+  transition: background 0.3s;
+}
+.stream-dot.connecting { background: var(--status-warning); animation: pulse 1.5s infinite; }
+.stream-dot.connected { background: var(--status-healthy); box-shadow: 0 0 8px var(--status-healthy); }
+.stream-dot.disconnected { background: var(--status-error); }
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+/* === 容器 === */
+.container { max-width: 1600px; margin: 0 auto; padding: 24px; }
+
+/* === System Banner === */
+.completeness-banner {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 24px;
+  margin-bottom: 24px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 32px;
+  align-items: center;
+  box-shadow: var(--shadow);
+}
+
+.completeness-ring {
+  position: relative;
+  width: 140px; height: 140px;
+}
+.completeness-ring svg { transform: rotate(-90deg); }
+.completeness-ring .ring-bg { fill: none; stroke: var(--bg-card); stroke-width: 12; }
+.completeness-ring .ring-fg {
+  fill: none; stroke-width: 12; stroke-linecap: round;
+  transition: stroke-dashoffset 0.8s ease, stroke 0.3s;
+}
+.completeness-ring .ring-text {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center;
+}
+.completeness-ring .ring-percent { font-size: 28px; font-weight: 700; line-height: 1; }
+.completeness-ring .ring-label { font-size: 11px; color: var(--text-secondary); margin-top: 4px; }
+
+.completeness-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.stat-item .stat-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.stat-item .stat-value { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stat-item .stat-value.healthy { color: var(--status-healthy); }
+.stat-item .stat-value.warning { color: var(--status-warning); }
+.stat-item .stat-value.error { color: var(--status-error); }
+.stat-item .stat-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+.completeness-meta { text-align: right; }
+.meta-version { font-size: 20px; font-weight: 600; color: var(--accent); }
+.meta-runtime { font-size: 13px; color: var(--text-secondary); margin-top: 4px; }
+.meta-remote {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 2px 10px; border-radius: 10px;
+  font-size: 11px; font-weight: 500;
+  background: var(--bg-card);
+}
+.meta-remote.enabled { background: rgba(96, 165, 250, 0.2); color: var(--status-disabled); }
+.meta-remote.disabled { background: rgba(16, 185, 129, 0.15); color: var(--status-healthy); }
+
+/* === Section === */
+.section {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px 24px;
+  margin-bottom: 24px;
+  box-shadow: var(--shadow);
+}
+.section-title {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.section-title h2 {
+  font-size: 15px; font-weight: 600;
+  display: flex; align-items: center; gap: 8px;
+}
+.section-title h2::before {
+  content: '';
+  width: 4px; height: 16px; border-radius: 2px;
+  background: var(--accent);
+}
+.section-title .section-meta { font-size: 12px; color: var(--text-secondary); }
+
+/* === DB Cards === */
+.db-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+.db-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+  transition: all 0.2s;
+  position: relative;
+  overflow: hidden;
+}
+.db-card:hover { background: var(--bg-card-hover); border-color: var(--accent); }
+.db-card.loaded { border-left: 3px solid var(--status-healthy); }
+.db-card.missing { border-left: 3px solid var(--status-error); }
+.db-card.corrupted { border-left: 3px solid var(--status-warning); }
+.db-card.unknown { border-left: 3px solid var(--status-unknown); }
+
+.db-card-header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 10px;
+}
+.db-name { font-size: 13px; font-weight: 600; word-break: break-all; }
+.db-badge {
+  font-size: 10px; padding: 2px 8px; border-radius: 10px;
+  font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px;
+}
+.db-badge.loaded { background: rgba(16, 185, 129, 0.2); color: var(--status-healthy); }
+.db-badge.missing { background: rgba(239, 68, 68, 0.2); color: var(--status-error); }
+.db-badge.corrupted { background: rgba(245, 158, 11, 0.2); color: var(--status-warning); }
+.db-badge.unknown { background: rgba(107, 114, 128, 0.3); color: var(--text-secondary); }
+
+.db-stats {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.db-stat .label { color: var(--text-muted); }
+.db-stat .value { color: var(--text-primary); font-weight: 500; font-variant-numeric: tabular-nums; }
+
+.db-required-tag {
+  position: absolute; top: 8px; right: 8px;
+  font-size: 9px; padding: 1px 6px; border-radius: 4px;
+  background: var(--bg-secondary); color: var(--text-muted);
+}
+.db-card.required .db-required-tag { background: rgba(245, 158, 11, 0.2); color: var(--status-warning); }
+
+/* === Components Grid === */
+.components-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+.component {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  display: flex; align-items: center; gap: 12px;
+  transition: all 0.2s;
+}
+.component:hover { background: var(--bg-card-hover); }
+.component-light {
+  width: 10px; height: 10px; border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--status-unknown);
+  box-shadow: 0 0 0 0 transparent;
+  transition: all 0.3s;
+}
+.component.healthy .component-light {
+  background: var(--status-healthy);
+  box-shadow: 0 0 6px rgba(16, 185, 129, 0.6);
+}
+.component.warning .component-light { background: var(--status-warning); }
+.component.error .component-light {
+  background: var(--status-error);
+  box-shadow: 0 0 6px rgba(239, 68, 68, 0.6);
+  animation: blink 1.5s infinite;
+}
+.component.disabled .component-light { background: var(--status-disabled); }
+.component.unknown .component-light { background: var(--status-unknown); }
+@keyframes blink { 50% { opacity: 0.3; } }
+
+.component-info { flex: 1; min-width: 0; }
+.component-name { font-size: 13px; font-weight: 600; }
+.component-details { font-size: 11px; color: var(--text-secondary); margin-top: 2px; word-break: break-word; }
+
+/* === Resources === */
+.resources-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.resource-card {
+  background: var(--bg-card);
+  border-radius: 8px;
+  padding: 14px;
+}
+.resource-label { font-size: 11px; color: var(--text-secondary); margin-bottom: 6px; }
+.resource-value { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.resource-bar {
+  height: 6px; background: var(--bg-secondary); border-radius: 3px;
+  margin-top: 8px; overflow: hidden;
+}
+.resource-bar-fill {
+  height: 100%; border-radius: 3px;
+  transition: width 0.6s ease, background 0.3s;
+  background: var(--status-healthy);
+}
+.resource-bar-fill.warning { background: var(--status-warning); }
+.resource-bar-fill.error { background: var(--status-error); }
+
+/* === Live Stream === */
+.live-stream-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+@media (max-width: 900px) {
+  .live-stream-grid { grid-template-columns: 1fr; }
+  .completeness-banner { grid-template-columns: 1fr; text-align: center; }
+  .completeness-meta { text-align: center; }
+  .completeness-stats { grid-template-columns: 1fr 1fr; }
+}
+.event-list {
+  max-height: 220px; overflow-y: auto;
+  background: var(--bg-card); border-radius: 6px;
+  padding: 8px;
+}
+.event-list::-webkit-scrollbar { width: 6px; }
+.event-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+.event-item {
+  display: flex; gap: 8px;
+  padding: 4px 6px;
+  font-size: 11px;
+  border-bottom: 1px solid var(--bg-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.event-item:last-child { border-bottom: none; }
+.event-time { color: var(--text-muted); flex-shrink: 0; }
+.event-type {
+  padding: 1px 6px; border-radius: 4px;
+  font-size: 10px; font-weight: 500;
+  flex-shrink: 0;
+}
+.event-type.export_start, .event-type.export_complete { background: rgba(59, 130, 246, 0.2); color: #60a5fa; }
+.event-type.export { background: rgba(99, 102, 241, 0.2); color: #818cf8; }
+.event-type.chat_query, .event-type.api_call { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+.event-type.error, .event-type.auth_fail { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+.event-type.vision_subscribe, .event-type.vision_unsubscribe { background: rgba(168, 85, 247, 0.2); color: #c084fc; }
+.event-type.ws_connect, .event-type.ws_disconnect { background: rgba(34, 211, 238, 0.2); color: #22d3ee; }
+.event-type.db_write, .event-type.protobuf { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+.event-type.config, .event-type.event { background: rgba(107, 114, 128, 0.3); color: #d1d5db; }
+.event-detail { color: var(--text-secondary); word-break: break-all; }
+
+.chart-container {
+  position: relative; height: 220px;
+  background: var(--bg-card); border-radius: 6px;
+  padding: 12px;
+}
+
+/* === 连接数面板 (v15.0.1) === */
+.connections-panel {
+  background: var(--bg-card);
+  border-radius: 8px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+@media (max-width: 900px) {
+  .connections-panel { grid-template-columns: repeat(2, 1fr); }
+}
+.conn-cell {
+  display: flex; flex-direction: column;
+  align-items: flex-start;
+  padding: 8px 10px;
+  border-left: 3px solid var(--status-disabled);
+  background: var(--bg-secondary);
+  border-radius: 4px;
+  transition: all 0.2s;
+}
+.conn-cell.active { border-left-color: var(--status-healthy); }
+.conn-cell.idle { border-left-color: var(--text-muted); }
+.conn-cell.busy { border-left-color: var(--status-warning); }
+.conn-label {
+  font-size: 11px; color: var(--text-secondary);
+  margin-bottom: 4px; display: flex; align-items: center; gap: 4px;
+}
+.conn-label .conn-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--text-muted);
+}
+.conn-cell.active .conn-dot {
+  background: var(--status-healthy);
+  box-shadow: 0 0 4px var(--status-healthy);
+  animation: pulse 2s infinite;
+}
+.conn-cell.busy .conn-dot { background: var(--status-warning); }
+.conn-value {
+  font-size: 22px; font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+.conn-sub {
+  font-size: 10px; color: var(--text-muted);
+  margin-top: 2px;
+}
+
+footer {
+  text-align: center; padding: 20px;
+  color: var(--text-muted); font-size: 11px;
+  border-top: 1px solid var(--border);
+  margin-top: 32px;
+}
+footer code { background: var(--bg-card); padding: 2px 6px; border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <div class="header-logo">V</div>
+    <div class="header-title">
+      <h1>ARK VISION</h1>
+      <div class="subtitle">系统状态监视器 · 仅本机访问</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="clock" id="clock">--:--:--</div>
+    <div class="stream-status" id="streamStatus">
+      <div class="stream-dot" id="streamDot"></div>
+      <span id="streamText">未连接</span>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- System Banner + 整体完备度 -->
+  <div class="completeness-banner">
+    <div class="completeness-ring">
+      <svg width="140" height="140" viewBox="0 0 140 140">
+        <circle class="ring-bg" cx="70" cy="70" r="60"></circle>
+        <circle class="ring-fg" id="ringFg" cx="70" cy="70" r="60"
+                stroke-dasharray="376.99" stroke-dashoffset="376.99"></circle>
+      </svg>
+      <div class="ring-text">
+        <div class="ring-percent" id="ringPercent">--%</div>
+        <div class="ring-label">系统完备度</div>
+      </div>
+    </div>
+
+    <div class="completeness-stats">
+      <div class="stat-item">
+        <div class="stat-label">必需数据库</div>
+        <div class="stat-value" id="reqCount">--/--</div>
+        <div class="stat-sub" id="reqPercent">--</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-label">可选数据库</div>
+        <div class="stat-value" id="optCount">--/--</div>
+        <div class="stat-sub" id="optPercent">--</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-label">缺失</div>
+        <div class="stat-value" id="missingCount">--</div>
+        <div class="stat-sub">详见下方数据库卡片</div>
+      </div>
+    </div>
+
+    <div class="completeness-meta">
+      <div class="meta-version" id="metaVersion">v--</div>
+      <div class="meta-runtime" id="metaRuntime">运行时间 --</div>
+      <div class="meta-remote disabled" id="metaRemote">远程访问</div>
+    </div>
+  </div>
+
+  <!-- 数据库卡片 -->
+  <div class="section">
+    <div class="section-title">
+      <h2>数据库状态</h2>
+      <span class="section-meta" id="dbSectionMeta">-- 个数据库</span>
+    </div>
+    <div class="db-cards" id="dbCards"></div>
+  </div>
+
+  <!-- 组件状态 -->
+  <div class="section">
+    <div class="section-title">
+      <h2>系统组件</h2>
+      <span class="section-meta" id="compSectionMeta">-- 个组件</span>
+    </div>
+    <div class="components-grid" id="componentsGrid"></div>
+  </div>
+
+  <!-- 资源 + Live Stream -->
+  <div class="section">
+    <div class="section-title">
+      <h2>资源 & 实时事件流</h2>
+      <span class="section-meta" id="resSectionMeta">--</span>
+    </div>
+
+    <!-- v15.0.1: 连接数指示面板 (API 调用率 / HTTP 活跃 / WS 客户端 / SSE 订阅者) -->
+    <div class="connections-panel" id="connPanel">
+      <div class="conn-cell" id="connApiCell">
+        <div class="conn-label"><span class="conn-dot"></span>API 调用 / 分钟</div>
+        <div class="conn-value" id="connApi">--</div>
+        <div class="conn-sub" id="connApiSub">累计 --</div>
+      </div>
+      <div class="conn-cell" id="connHttpCell">
+        <div class="conn-label"><span class="conn-dot"></span>HTTP 活跃请求</div>
+        <div class="conn-value" id="connHttp">--</div>
+        <div class="conn-sub" id="connHttpSub">正在处理</div>
+      </div>
+      <div class="conn-cell" id="connWsCell">
+        <div class="conn-label"><span class="conn-dot"></span>WebSocket 客户端</div>
+        <div class="conn-value" id="connWs">--</div>
+        <div class="conn-sub" id="connWsSub">已认证连接</div>
+      </div>
+      <div class="conn-cell" id="connSseCell">
+        <div class="conn-label"><span class="conn-dot"></span>VISION 订阅者</div>
+        <div class="conn-value" id="connSse">--</div>
+        <div class="conn-sub" id="connSseSub">实时推送</div>
+      </div>
+    </div>
+
+    <div class="resources-grid">
+      <div class="resource-card">
+        <div class="resource-label">CPU 使用率</div>
+        <div class="resource-value" id="resCpu">--%</div>
+        <div class="resource-bar"><div class="resource-bar-fill" id="resCpuBar" style="width:0%"></div></div>
+      </div>
+      <div class="resource-card">
+        <div class="resource-label">内存</div>
+        <div class="resource-value" id="resMem">-- / --</div>
+        <div class="resource-bar"><div class="resource-bar-fill" id="resMemBar" style="width:0%"></div></div>
+      </div>
+      <div class="resource-card">
+        <div class="resource-label">磁盘</div>
+        <div class="resource-value" id="resDisk">-- / --</div>
+        <div class="resource-bar"><div class="resource-bar-fill" id="resDiskBar" style="width:0%"></div></div>
+      </div>
+      <div class="resource-card">
+        <div class="resource-label">线程 / 打开文件</div>
+        <div class="resource-value" id="resThreads">-- / --</div>
+        <div class="resource-bar"><div class="resource-bar-fill" id="resThreadsBar" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <div class="live-stream-grid">
+      <div>
+        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:8px;">最近事件 (live)</div>
+        <div class="event-list" id="eventList"></div>
+      </div>
+      <div>
+        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:8px;">CPU / 内存 / 磁盘 实时趋势</div>
+        <div class="chart-container"><canvas id="resourceChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<footer>
+  ARK VISION v15.0 · SSE 实时流 · 访问端点: <code>/api?command=vision_snapshot</code> · <code>/api/vision/stream</code>
+</footer>
+
+<script>
+/* ============================================================
+   ARK VISION - 系统状态仪表盘
+   实时数据流式推送 (SSE) + 自动重连
+   ============================================================ */
+
+let es = null;
+let reconnectAttempts = 0;
+let reconnectTimer = null;
+const maxHistory = 60; // 60 个数据点（约 2 分钟历史）
+let resourceChart = null;
+const history = {
+  labels: [],
+  cpu: [],
+  mem: [],
+  disk: [],
+};
+
+/* ---------- 工具函数 ---------- */
+function $(id) { return document.getElementById(id); }
+function setText(id, text) { const el = $(id); if (el) el.textContent = text; }
+function setWidth(id, w) { const el = $(id); if (el) el.style.width = w; }
+function fmtBytes(n) {
+  if (n == null) return '--';
+  if (n < 1024) return n + ' B';
+  if (n < 1024*1024) return (n/1024).toFixed(1) + ' KB';
+  if (n < 1024*1024*1024) return (n/1024/1024).toFixed(1) + ' MB';
+  return (n/1024/1024/1024).toFixed(2) + ' GB';
+}
+/* v15.0.1 修复：强制 int 运算，避免显示 "xx.999999999秒"
+   - 传入的 sec 可能是 float（time.time() 差值），但 fmtUptime 必须用整数数学 */
+function fmtUptime(sec) {
+  if (sec == null || isNaN(sec)) return '--';
+  // 强制取整：避免浮点尾巴（如 30.9999999 显示成 "30.9999999秒"）
+  let total = Math.max(0, Math.floor(Number(sec)));
+  const d = Math.floor(total / 86400);
+  const h = Math.floor((total % 86400) / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  if (d > 0) return `${d}天 ${h}小时 ${m}分`;
+  if (h > 0) return `${h}小时 ${m}分 ${s}秒`;
+  return `${m}分 ${s}秒`;
+}
+function escapeHtml(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+/* ---------- 状态颜色映射 ---------- */
+function statusClass(s) {
+  if (!s) return 'unknown';
+  const k = String(s).toLowerCase();
+  if (k === 'healthy' || k === 'ok' || k === 'loaded') return 'healthy';
+  if (k === 'warning' || k === 'degraded') return 'warning';
+  if (k === 'error' || k === 'failed' || k === 'corrupted') return 'error';
+  if (k === 'disabled') return 'disabled';
+  if (k === 'missing') return 'error';
+  return 'unknown';
+}
+function percentClass(p) {
+  if (p >= 80) return 'healthy';
+  if (p >= 50) return 'warning';
+  return 'error';
+}
+
+/* ---------- 完备度圆环 ---------- */
+function updateRing(percent) {
+  const circumference = 2 * Math.PI * 60; // 376.99
+  const offset = circumference * (1 - (percent || 0) / 100);
+  const fg = $('ringFg');
+  if (fg) {
+    fg.setAttribute('stroke-dashoffset', offset);
+    fg.setAttribute('stroke', percent >= 80 ? 'var(--status-healthy)'
+                   : percent >= 50 ? 'var(--status-warning)' : 'var(--status-error)');
+  }
+  setText('ringPercent', (percent || 0).toFixed(1) + '%');
+}
+
+/* ---------- System Banner ---------- */
+function updateSystem(system) {
+  /* v15.0.1 修复：版本号去重 "v" 前缀
+   *  - server 端 SERVER_VERSION = "v13.4.0" 已被 _build_vision_system 去掉 "v" 前缀
+   *  - 因此前端只需要拼一次 "v" 即可
+   *  - 但如果 server 仍然返回带 "v" 的版本（向后兼容），用 stripVersionPrefix 再剥一次 */
+  let v = String(system.version || '--');
+  if (v.toLowerCase().startsWith('v')) v = v.substring(1);
+  setText('metaVersion', 'v' + v);
+  setText('metaRuntime', '运行时间 ' + fmtUptime(system.uptime_seconds));
+  const remote = $('metaRemote');
+  if (remote) {
+    if (system.remote_access_enabled) {
+      remote.className = 'meta-remote enabled';
+      remote.textContent = '远程访问已启用';
+    } else {
+      remote.className = 'meta-remote disabled';
+      remote.textContent = '本机访问模式';
+    }
+  }
+}
+
+/* ---------- 完备度 ---------- */
+function updateCompleteness(c) {
+  setText('reqCount', `${c.required_loaded}/${c.required_total}`);
+  setText('reqPercent', (c.required_percent || 0).toFixed(1) + '%');
+  $('reqPercent').className = 'stat-sub ' + percentClass(c.required_percent);
+  setText('optCount', `${c.optional_loaded}/${c.optional_total}`);
+  setText('optPercent', (c.optional_percent || 0).toFixed(1) + '%');
+  $('optPercent').className = 'stat-sub ' + percentClass(c.optional_percent);
+  const missingTotal = (c.missing_required || []).length + (c.missing_optional || []).length;
+  setText('missingCount', missingTotal);
+  $('missingCount').className = 'stat-value ' + (missingTotal === 0 ? 'healthy' : 'error');
+  updateRing(c.overall_percent);
+}
+
+/* ---------- 数据库卡片 ---------- */
+/* v15.0.1 修复：使用 db.status (loaded / missing / corrupted) 而非仅 loaded
+ *  - missing  = 红色边框 + "缺失" 徽章
+ *  - corrupted = 黄色边框 + "损坏" 徽章
+ *  - loaded    = 绿色边框 + "已加载" 徽章
+ *  这样缺失/损坏的数据库也能在 UI 中显示出来 */
+function renderDatabases(databases) {
+  const container = $('dbCards');
+  if (!container) return;
+  if (!databases || !databases.length) {
+    container.innerHTML = '<div style="color:var(--text-muted); padding:20px;">未发现数据库</div>';
+    setText('dbSectionMeta', '0 个数据库');
+    return;
+  }
+  setText('dbSectionMeta', databases.length + ' 个数据库');
+  // 排序：必需 DB 优先 + 缺失/损坏靠前
+  const statusOrder = { missing: 0, corrupted: 1, loaded: 2 };
+  const sorted = databases.slice().sort((a, b) => {
+    const sa = statusOrder[a.status] ?? 3;
+    const sb = statusOrder[b.status] ?? 3;
+    if (sa !== sb) return sa - sb;
+    if (a.required !== b.required) return a.required ? -1 : 1;
+    return a.name.localeCompare(b.name);
+  });
+  container.innerHTML = sorted.map(db => {
+    const status = db.status || (db.loaded ? 'loaded' : 'missing');
+    const statusLabel = status === 'loaded' ? '已加载' : (status === 'corrupted' ? '损坏' : '缺失');
+    const reqTag = db.required ? '<div class="db-required-tag">必需</div>' : '<div class="db-required-tag">可选</div>';
+    const keyTables = (db.key_tables || []).slice(0, 3).map(t =>
+      `<div class="db-stat"><span class="label">${escapeHtml(t.name)}</span><span class="value">${(t.row_count || 0).toLocaleString()}</span></div>`
+    ).join('');
+    const statusBadge = `<div class="db-badge ${status}">${statusLabel}</div>`;
+    return `
+      <div class="db-card ${status} ${db.required ? 'required' : ''}">
+        ${reqTag}
+        <div class="db-card-header">
+          <div class="db-name">${escapeHtml(db.name)}</div>
+          ${statusBadge}
+        </div>
+        <div class="db-stats">
+          <div class="db-stat"><span class="label">大小</span><span class="value">${escapeHtml(db.size_human || '--')}</span></div>
+          <div class="db-stat"><span class="label">表数</span><span class="value">${db.table_count || 0}</span></div>
+          <div class="db-stat"><span class="label">总行数</span><span class="value">${(db.tables_total_rows || 0).toLocaleString()}</span></div>
+          <div class="db-stat"><span class="label">文件</span><span class="value">${db.size_bytes > 0 ? '✓' : '✗'}</span></div>
+        </div>
+        ${keyTables ? `<div style="margin-top:8px; padding-top:8px; border-top:1px solid var(--border);"><div style="font-size:10px; color:var(--text-muted); margin-bottom:4px;">关键表 (Top 3)</div><div class="db-stats">${keyTables}</div></div>` : ''}
+      </div>
+    `;
+  }).join('');
+}
+
+/* ---------- 组件状态 ---------- */
+const COMPONENT_LABELS = {
+  http: 'HTTP API',
+  websocket: 'WebSocket',
+  auth: '本地鉴权',
+  remote_access: '远程访问',
+  log_system: '日志系统',
+  export_engine: '导出引擎',
+  protobuf: 'Protobuf',
+  vision: 'ARK VISION'
+};
+function renderComponents(components) {
+  const grid = $('componentsGrid');
+  if (!grid) return;
+  const keys = Object.keys(components || {});
+  setText('compSectionMeta', keys.length + ' 个组件');
+  grid.innerHTML = keys.map(key => {
+    const comp = components[key] || {};
+    const cls = statusClass(comp.status);
+    const details = [];
+    if (comp.port) details.push(`端口 ${comp.port}`);
+    if (comp.file_count != null) details.push(`${comp.file_count} 文件`);
+    if (comp.total_size_human) details.push(comp.total_size_human);
+    if (comp.running_tasks != null) details.push(`运行中 ${comp.running_tasks}`);
+    if (comp.completed_today != null) details.push(`今日完成 ${comp.completed_today}`);
+    if (comp.subscribers != null) details.push(`${comp.subscribers} 订阅者`);
+    if (comp.details) details.push(comp.details);
+    return `
+      <div class="component ${cls}">
+        <div class="component-light"></div>
+        <div class="component-info">
+          <div class="component-name">${escapeHtml(COMPONENT_LABELS[key] || key)}</div>
+          <div class="component-details">${escapeHtml(details.join(' · ') || '--')}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+/* ---------- 资源使用 ---------- */
+function renderResources(res) {
+  if (!res) return;
+  setText('resCpu', (res.cpu_percent || 0).toFixed(1) + '%');
+  setWidth('resCpuBar', Math.min(100, res.cpu_percent || 0) + '%');
+  $('resCpuBar').className = 'resource-bar-fill ' + percentClass(100 - (res.cpu_percent || 0));
+  setText('resMem', fmtBytes(res.memory_used_bytes) + ' / ' + fmtBytes(res.memory_total_bytes));
+  setWidth('resMemBar', (res.memory_percent || 0).toFixed(1) + '%');
+  $('resMemBar').className = 'resource-bar-fill ' + percentClass(100 - (res.memory_percent || 0));
+  setText('resDisk', fmtBytes(res.disk_used_bytes) + ' / ' + fmtBytes(res.disk_total_bytes));
+  setWidth('resDiskBar', (res.disk_percent || 0).toFixed(1) + '%');
+  $('resDiskBar').className = 'resource-bar-fill ' + percentClass(100 - (res.disk_percent || 0));
+  setText('resThreads', `${res.threads || 0} / ${res.open_files || 0}`);
+  setText('resSectionMeta', `${res.threads || 0} 线程 · ${res.open_files || 0} 文件`);
+}
+
+/* v15.0.1: 连接数指示面板渲染
+ *  - API 调用/分钟（60s 滑动窗口）
+ *  - HTTP 活跃请求数（瞬时）
+ *  - WebSocket 客户端数（已认证）
+ *  - VISION SSE 订阅者数（实时推送客户端）
+ * 颜色状态：
+ *  - 0/无活动 = idle (灰)
+ *  - 正常 = active (绿)
+ *  - 大量 = busy (黄) */
+function renderConnections(conn) {
+  if (!conn) return;
+  const api = conn.api_calls_per_min || 0;
+  const apiTotal = conn.api_calls_total || 0;
+  const http = conn.http_active || 0;
+  const ws = conn.ws_clients || 0;
+  const sse = conn.sse_subscribers || 0;
+  setText('connApi', api);
+  setText('connApiSub', `累计 ${apiTotal.toLocaleString()}`);
+  setText('connHttp', http);
+  setText('connHttpSub', http > 0 ? '正在处理...' : '空闲');
+  setText('connWs', ws);
+  setText('connWsSub', ws > 0 ? `${ws} 个连接` : '无连接');
+  setText('connSse', sse);
+  setText('connSseSub', sse > 0 ? `${sse} 客户端` : '无订阅');
+  // 状态颜色
+  setConnClass('connApiCell', api === 0 ? 'idle' : (api > 100 ? 'busy' : 'active'));
+  setConnClass('connHttpCell', http === 0 ? 'idle' : (http > 5 ? 'busy' : 'active'));
+  setConnClass('connWsCell', ws === 0 ? 'idle' : (ws > 10 ? 'busy' : 'active'));
+  setConnClass('connSseCell', sse === 0 ? 'idle' : (sse > 5 ? 'busy' : 'active'));
+}
+function setConnClass(id, cls) {
+  const el = $(id);
+  if (!el) return;
+  el.className = 'conn-cell ' + cls;
+}
+
+/* ---------- Live Events ---------- */
+function renderEvents(events) {
+  const list = $('eventList');
+  if (!list) return;
+  const recent = (events && events.recent_events) || [];
+  if (!recent.length) {
+    list.innerHTML = '<div style="color:var(--text-muted); padding:8px; text-align:center;">暂无事件</div>';
+    return;
+  }
+  list.innerHTML = recent.slice().reverse().map(ev => {
+    const t = new Date((ev.timestamp || 0) * 1000);
+    const hh = String(t.getHours()).padStart(2, '0');
+    const mm = String(t.getMinutes()).padStart(2, '0');
+    const ss = String(t.getSeconds()).padStart(2, '0');
+    return `
+      <div class="event-item">
+        <span class="event-time">${hh}:${mm}:${ss}</span>
+        <span class="event-type ${ev.type || ''}">${escapeHtml(ev.type || 'event')}</span>
+        <span class="event-detail">${escapeHtml(ev.detail || '')}</span>
+      </div>
+    `;
+  }).join('');
+}
+
+/* ---------- Chart.js 初始化 ---------- */
+function initChart() {
+  if (typeof Chart === 'undefined') {
+    console.warn('Chart.js 未加载');
+    return;
+  }
+  const ctx = document.getElementById('resourceChart');
+  if (!ctx) return;
+  resourceChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: history.labels,
+      datasets: [
+        { label: 'CPU %', data: history.cpu, borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.1)', tension: 0.3, fill: true, borderWidth: 2, pointRadius: 0 },
+        { label: '内存 %', data: history.mem, borderColor: '#3b82f6', backgroundColor: 'rgba(59,130,246,0.1)', tension: 0.3, fill: true, borderWidth: 2, pointRadius: 0 },
+        { label: '磁盘 %', data: history.disk, borderColor: '#f59e0b', backgroundColor: 'rgba(245,158,11,0.1)', tension: 0.3, fill: false, borderWidth: 2, pointRadius: 0 },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      animation: { duration: 300 },
+      plugins: { legend: { labels: { color: '#9ca3af', font: { size: 10 } } } },
+      scales: {
+        x: { ticks: { color: '#6b7280', maxRotation: 0, autoSkip: true, maxTicksLimit: 8 }, grid: { color: 'rgba(75,85,99,0.3)' } },
+        y: { min: 0, max: 100, ticks: { color: '#6b7280', callback: v => v + '%' }, grid: { color: 'rgba(75,85,99,0.3)' } }
+      }
+    }
+  });
+}
+function pushResourceHistory(data) {
+  if (!resourceChart || !data) return;
+  const res = data.resources || {};
+  const t = new Date();
+  const label = `${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}:${String(t.getSeconds()).padStart(2,'0')}`;
+  history.labels.push(label);
+  history.cpu.push(res.cpu_percent || 0);
+  history.mem.push(res.memory_percent || 0);
+  history.disk.push(res.disk_percent || 0);
+  if (history.labels.length > maxHistory) {
+    history.labels.shift(); history.cpu.shift(); history.mem.shift(); history.disk.shift();
+  }
+  resourceChart.update('none');
+}
+
+/* ---------- Snapshot 应用 ---------- */
+function applySnapshot(data) {
+  if (!data) return;
+  updateSystem(data.system || {});
+  updateCompleteness(data.completeness || {});
+  renderDatabases(data.databases || []);
+  renderComponents(data.components || {});
+  renderResources(data.resources || {});
+  renderConnections(data.connections || {});  // v15.0.1 新增
+  renderEvents(data.live_events || {});
+  pushResourceHistory(data);
+}
+
+/* ---------- 拉取 snapshot ---------- */
+async function fetchSnapshotOnce() {
+  try {
+    const r = await fetch('/api?command=vision_snapshot', { cache: 'no-store' });
+    if (!r.ok) {
+      console.warn('vision_snapshot HTTP', r.status);
+      return;
+    }
+    const j = await r.json();
+    if (j.status === 'success' && j.data) {
+      applySnapshot(j.data);
+    } else {
+      console.warn('vision_snapshot bad payload', j);
+    }
+  } catch (e) {
+    console.warn('fetchSnapshotOnce failed:', e);
+  }
+}
+
+/* ---------- SSE 推流 ---------- */
+function setStreamStatus(state, text) {
+  const dot = $('streamDot');
+  const txt = $('streamText');
+  if (dot) dot.className = 'stream-dot ' + state;
+  if (txt) txt.textContent = text;
+}
+
+function connectSSE() {
+  if (es) { try { es.close(); } catch (e) {} es = null; }
+  setStreamStatus('connecting', '连接中...');
+  try {
+    es = new EventSource('/api/vision/stream');
+  } catch (e) {
+    console.warn('EventSource 创建失败', e);
+    scheduleReconnect();
+    return;
+  }
+  es.addEventListener('snapshot', e => {
+    try {
+      const data = JSON.parse(e.data);
+      applySnapshot(data);
+      setStreamStatus('connected', `实时 · 帧 ${e.lastEventId || '--'}`);
+      reconnectAttempts = 0;
+    } catch (err) { console.warn('Bad SSE data:', err); }
+  });
+  es.addEventListener('heartbeat', e => {
+    setStreamStatus('connected', `实时 · 心跳 ${e.lastEventId || '--'}`);
+  });
+  es.addEventListener('error', () => {
+    if (es && es.readyState === EventSource.CLOSED) {
+      setStreamStatus('disconnected', '连接断开');
+      scheduleReconnect();
+    } else {
+      setStreamStatus('connecting', '重连中...');
+    }
+  });
+  es.addEventListener('open', () => {
+    reconnectAttempts = 0;
+    setStreamStatus('connected', '已连接');
+  });
+}
+
+function scheduleReconnect() {
+  if (reconnectTimer) return;
+  reconnectAttempts = (reconnectAttempts || 0) + 1;
+  // 指数退避：1s, 2s, 4s, 8s, 16s, 30s
+  const delay = Math.min(30000, 1000 * Math.pow(2, Math.min(reconnectAttempts - 1, 5)));
+  setStreamStatus('disconnected', `${Math.round(delay/1000)}s 后重连...`);
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    connectSSE();
+  }, delay);
+}
+
+/* ---------- 实时时钟 ---------- */
+function startClock() {
+  function tick() {
+    const d = new Date();
+    setText('clock', `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')}`);
+  }
+  tick();
+  setInterval(tick, 1000);
+}
+
+/* ---------- 启动 ---------- */
+(async function init() {
+  initChart();
+  startClock();
+  await fetchSnapshotOnce();
+  connectSSE();
+  // 兜底：每 30 秒拉一次 snapshot，防止 SSE 长时间静默
+  setInterval(fetchSnapshotOnce, 30000);
+})();
+
+// 页面卸载时关闭 SSE
+window.addEventListener('beforeunload', () => {
+  if (es) { try { es.close(); } catch (e) {} }
+  if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,3 @@
+aiohttp>=3.9
+websockets>=12
+blackboxprotobuf>=1.0.1
