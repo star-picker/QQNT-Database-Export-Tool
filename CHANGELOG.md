@@ -36,6 +36,8 @@
 
 ### Fixed
 
+- **fix(group):** 修复已解散群聊（`40030` 群号为空）不出现在群列表、无法预览的问题（#2）
+- **fix(group):** 群号映射统一按字符串匹配，修复群名回填失败
 - **fix(config):** 修复 UTF-8 BOM 导致 `load_config` 静默回退的问题（v15.0.4）
 - **fix(api):** 修复 `get_state` 端点数据库分类与 workdir 路径错误（v15.0.5）
 - **fix(web):** 修复 `index.html` 缓存头与自定义导出格式显示错误（v15.0.6）

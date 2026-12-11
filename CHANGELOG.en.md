@@ -36,6 +36,8 @@ First feature release, with the core synced from ARK v15.0.13.
 
 ### Fixed
 
+- **fix(group):** dissolved groups with an empty `40030` UIN are now listed and previewable (#2)
+- **fix(group):** normalize group UIN mapping keys to strings so group names resolve
 - **fix(config):** UTF-8 BOM no longer makes `load_config` silently fall back (v15.0.4)
 - **fix(api):** `get_state` now returns correct database categories and workdir paths (v15.0.5)
 - **fix(web):** Fixed `index.html` cache headers and custom export format display (v15.0.6)

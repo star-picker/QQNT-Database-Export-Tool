@@ -445,12 +445,16 @@ class ProfileManager:
 
     def discover_chat_groups_from_map(self):
         for uid, uin in GROUP_UID_TO_UIN_MAP.items():
+            # v1.1.1: a missing UIN no longer hides the group (dissolved groups).
+            uin_text = str(uin) if uin not in (None, '', 0, '0') else ''
             if uid not in self.chat_groups:
                  self.chat_groups[uid] = {
-                     'id': uid, 'uin': uin, 'name': f"群聊({uin})", 'members': {},
-                     'essences':[], 'bulletins':[], 'notifications':[]
+                     'id': uid, 'uin': uin_text,
+                     'name': f"群聊({uin_text})" if uin_text else "群聊(未知群号)",
+                     'members': {}, 'essences':[], 'bulletins':[], 'notifications':[]
                 }
-            self.uin_to_uid_map[str(uin)] = uid
+            if uin_text:
+                self.uin_to_uid_map[uin_text] = uid
 
 
     def _parse_notify_pb(self, pb_bytes):
@@ -467,7 +471,7 @@ class ProfileManager:
         try:
             cur.execute(f'SELECT "60001", "60007" FROM {GROUP_DETAIL_TABLE}')
             for group_uin, name in cur.fetchall():
-                group_uid = GROUP_UIN_TO_UID_MAP.get(group_uin)
+                group_uid = GROUP_UIN_TO_UID_MAP.get(str(group_uin))
                 if group_uid and group_uid in self.chat_groups:
                     self.chat_groups[group_uid].update({'uin': group_uin, 'name': name or f"群聊({group_uin})"})
         except sqlite3.Error as e:
@@ -478,7 +482,7 @@ class ProfileManager:
             query = f'SELECT "1000", "1002", "20002", "64003", "64007", "64008", "64010", "64016", "64035", "64023", "60001" FROM {GROUP_MEMBER_TABLE}'
             cur.execute(query)
             for uid, uin, nick, card, join, last_speak, is_admin, is_member, level, title, group_uin in cur.fetchall():
-                group_uid = GROUP_UIN_TO_UID_MAP.get(group_uin)
+                group_uid = GROUP_UIN_TO_UID_MAP.get(str(group_uin))
                 if group_uid and group_uid in self.chat_groups:
                     self.chat_groups[group_uid]['members'][uid] = {
                         'uid': uid, 'qq': uin, 'nickname': nick, 'card_name': card, 'join_time': join,
@@ -494,7 +498,7 @@ class ProfileManager:
             active_uins = set()
             for uin, announcement, max_members, current_members in cur.fetchall():
                 active_uins.add(uin)
-                group_uid = GROUP_UIN_TO_UID_MAP.get(uin)
+                group_uid = GROUP_UIN_TO_UID_MAP.get(str(uin))
                 if group_uid and group_uid in self.chat_groups:
                     self.chat_groups[group_uid].update({
                         'max_members': max_members,
@@ -511,7 +515,7 @@ class ProfileManager:
         try:
             cur.execute(f'SELECT "60001", "67501", "67503", "67504", "67505", "67506", "67507", "67508" FROM {GROUP_ESSENCE_TABLE}')
             for group_uin, msg_seq, sender_uin, sender_nick, status, op_uin, op_nick, op_time in cur.fetchall():
-                group_uid = GROUP_UIN_TO_UID_MAP.get(group_uin)
+                group_uid = GROUP_UIN_TO_UID_MAP.get(str(group_uin))
                 if group_uid in self.chat_groups:
                     if 'essences' not in self.chat_groups[group_uid]: self.chat_groups[group_uid]['essences'] = []
                     self.chat_groups[group_uid]['essences'].append({
@@ -535,7 +539,7 @@ class ProfileManager:
                     group_uin = decoded.get('1')
                 except Exception: continue
 
-                group_uid = GROUP_UIN_TO_UID_MAP.get(group_uin)
+                group_uid = GROUP_UIN_TO_UID_MAP.get(str(group_uin))
                 if group_uid in self.chat_groups:
                     op_uid, op_name = self._parse_notify_pb(row_dict.get("61006"))
                     target_uid, target_name = self._parse_notify_pb(row_dict.get("61005"))
@@ -1219,7 +1223,7 @@ def _generate_text_header(config: dict, rows: list, scope_info: dict) -> str:
         group_uid = scope_info['group_uid']
         group_info = profile_mgr.chat_groups.get(group_uid, {})
         group_name = group_info.get('name', group_uid)
-        group_uin = group_info.get('uin', '未知群号')
+        group_uin = group_info.get('uin') or '未知群号'
         scope_text = f"群聊 \"{group_name}\" ({group_uin}) 的聊天记录"
     elif scope_type == 'timeline':
         title = scope_info.get('title', '多会话时间线')
@@ -1296,7 +1300,7 @@ def _generate_html_header(config: dict, rows: list, scope_info: dict) -> str:
         group_uid = scope_info['group_uid']
         group_info = profile_mgr.chat_groups.get(group_uid, {})
         group_name = group_info.get('name', group_uid)
-        group_uin = group_info.get('uin', '未知群号')
+        group_uin = group_info.get('uin') or '未知群号'
         scope_text = f"群聊 \"{safe_escape(group_name)}\" ({group_uin}) 的聊天记录"
     elif scope_type == 'timeline':
         title = safe_escape(scope_info.get('title', '多会话时间线'))
@@ -1770,7 +1774,7 @@ async def handle_get_initial_data(websocket):
     for g in PROFILE_MGR.chat_groups.values():
         groups_for_frontend.append(_row_to_json_safe({
             'id': g['id'],
-            'uin': g.get('uin', g['id']),
+            'uin': g.get('uin') or g['id'],
             'name': g.get('name', f"群聊({g.get('uin', '未知')})"),
             'member_count': g.get('current_members', 'N/A'),
             'max_member_count': g.get('max_members', 'N/A')
@@ -2006,7 +2010,7 @@ def export_group_chat(config, group_uid, scope_info, send_status, output_dir_bas
     profile_mgr, start_ts, end_ts = config['profile_mgr'], config['start_ts'], config['end_ts']
     group_info = profile_mgr.chat_groups.get(str(group_uid), {})
     group_name = group_info.get('name', group_uid)
-    group_uin = group_info.get('uin', '未知群号')
+    group_uin = group_info.get('uin') or '未知群号'
     
     send_status(f"正在处理群聊: {group_name} ({group_uin})...")
     
@@ -2153,7 +2157,7 @@ def export_custom_format(config, targets, send_status, output_dir_base=None):
             table_name, peer_col = TABLE_NAME_GROUP, COL_GROUP_ID_UID
             group_info = profile_mgr.chat_groups.get(str(target_id), {})
             target_name = group_info.get('name', target_id)
-            group_uin = group_info.get('uin', '未知群号')
+            group_uin = group_info.get('uin') or '未知群号'
             safe_name = re.sub(r'[\\/*?:"<>|]', '_', str(target_name))
             filename = f"群聊_{safe_name}_{group_uin}{config['run_timestamp']}.{export_format}"
             output_dir = os.path.join(base_dir, "Custom", "Groups")
@@ -3268,7 +3272,7 @@ def get_groups_data_for_api():
     for g in PROFILE_MGR.chat_groups.values():
         group_info = {
             'id': g['id'],
-            'uin': g.get('uin', g['id']),
+            'uin': g.get('uin') or g['id'],
             'name': g.get('name', f"群聊({g.get('uin', '未知')})"),
             'member_count': g.get('current_members', 'N/A'),
             'max_member_count': g.get('max_members', 'N/A'),
@@ -7104,10 +7108,21 @@ def setup_environment(workdir, use_debug_log):
 
     try:
         cur = DB_CON.cursor()
-        cur.execute(f'SELECT DISTINCT "{COL_GROUP_ID_UID}", "{COL_GROUP_ID_UIN}" FROM {TABLE_NAME_GROUP} WHERE "{COL_GROUP_ID_UID}" IS NOT NULL AND "{COL_GROUP_ID_UIN}" IS NOT NULL')
+        # v1.1.1: include groups whose UIN is missing (e.g. dissolved groups).
+        # The previous query required 40030 IS NOT NULL, so those groups never
+        # entered the mapping and could not be listed or previewed at all.
+        cur.execute(f'SELECT DISTINCT "{COL_GROUP_ID_UID}", "{COL_GROUP_ID_UIN}" FROM {TABLE_NAME_GROUP} WHERE "{COL_GROUP_ID_UID}" IS NOT NULL')
         for uid, uin in cur.fetchall():
-            GROUP_UID_TO_UIN_MAP[uid] = uin
-            GROUP_UIN_TO_UID_MAP[uin] = uid
+            if uid is None:
+                continue
+            uin_key = None if uin in (None, '', 0, '0') else uin
+            # A group can appear with both NULL and valid rows; keep the valid UIN.
+            if uid not in GROUP_UID_TO_UIN_MAP or (
+                GROUP_UID_TO_UIN_MAP.get(uid) in (None, '', 0, '0') and uin_key is not None
+            ):
+                GROUP_UID_TO_UIN_MAP[uid] = uin_key
+            if uin_key is not None:
+                GROUP_UIN_TO_UID_MAP[str(uin_key)] = uid
         msg = f"成功建立 {len(GROUP_UID_TO_UIN_MAP)} 个群聊的ID映射。"
         print(msg); logger.info(msg)
     except Exception as e: 
@@ -7180,7 +7195,7 @@ def run_list_groups():
     logger.info("[CLI] Executing 'list groups' command.")
     print("\n--- 群聊列表 ---")
     for group in sorted(PROFILE_MGR.chat_groups.values(), key=lambda x: x.get('name')):
-        print(f"  {group['name']} (成员: {group.get('current_members', 'N/A')})\n    群号: {group.get('uin', 'N/A')} | UID: {group['id']}")
+        print(f"  {group['name']} (成员: {group.get('current_members', 'N/A')})\n    群号: {group.get('uin') or 'N/A'} | UID: {group['id']}")
 
 def run_list_db_schema():
     logger.info("[CLI] Executing 'list schema' command.")
