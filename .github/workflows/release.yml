@@ -1,0 +1,59 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Windows build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Build
+        run: pyinstaller --clean --noconfirm build.spec
+
+      - name: Package and checksum
+        shell: pwsh
+        run: |
+          $m = Select-String -Path pyproject.toml -Pattern '^version = "(.+)"'
+          $version = $m.Matches[0].Groups[1].Value
+          $name = "ARK-1-v$version-win64.exe"
+          Copy-Item "dist/ARK-1.exe" "dist/$name"
+          $hash = (Get-FileHash "dist/$name" -Algorithm SHA256).Hash
+          "$hash  $name" | Set-Content "dist/$name.sha256"
+          Write-Host "Built $name ($hash)"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ARK-1-windows
+          path: |
+            dist/ARK-1-v*-win64.exe
+            dist/ARK-1-v*-win64.exe.sha256
+          if-no-files-found: error
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/ARK-1-v*-win64.exe
+            dist/ARK-1-v*-win64.exe.sha256
+          generate_release_notes: true
+          fail_on_unmatched_files: true

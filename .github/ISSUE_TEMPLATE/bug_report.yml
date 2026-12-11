@@ -1,0 +1,117 @@
+name: 🐛 Bug 报告 / Bug Report
+description: 报告一个可复现的问题 / Report a reproducible issue
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **感谢反馈！/ Thanks for the report!**
+
+        提交前请确认 / Before submitting, please confirm:
+        - 已搜索 [现有 Issue](https://github.com/star-picker/QQNT-Database-Export-Tool/issues) / searched existing issues
+        - 使用的是最新 Release 或 `main` 分支 / you are on the latest release or `main`
+        - **不要上传真实数据库、密钥、Token 或含个人信息的截图** / **never upload real databases, keys, tokens or identifiable screenshots**
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: 提交前检查 / Before submitting
+      options:
+        - label: 我已搜索现有 Issue，未找到相同问题 / I have searched existing issues
+          required: true
+        - label: 我使用的是最新版本 / I am using the latest version
+          required: true
+        - label: 我确认内容已脱敏，不包含个人隐私 / The report is sanitized
+          required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: 版本 / Version
+      description: Release 版本号或 commit SHA / Release tag or commit SHA
+      placeholder: "1.1.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: 操作系统 / Operating system
+      options:
+        - Windows 11
+        - Windows 10
+        - macOS
+        - Linux
+        - 其他 / Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install
+    attributes:
+      label: 运行方式 / Installation
+      options:
+        - Release 可执行文件 / Release executable
+        - 源码运行 / Run from source
+        - 自行构建 / Self-built
+    validations:
+      required: true
+
+  - type: input
+    id: python
+    attributes:
+      label: Python 版本 / Python version
+      description: 源码运行时填写 / Required when running from source
+      placeholder: "3.11.9"
+
+  - type: checkboxes
+    id: databases
+    attributes:
+      label: 涉及的数据库 / Databases involved
+      options:
+        - label: nt_msg.decrypt.db
+        - label: profile_info.decrypt.db
+        - label: group_info.decrypt.db
+        - label: buddy_msg_fts / group_msg_fts
+        - label: emoji / collection / files_in_chat / rich_media
+        - label: 不确定 / Not sure
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 / Steps to reproduce
+      description: 请给出最小、稳定的复现路径 / Minimal and deterministic steps
+      placeholder: |
+        1. 启动 ... / Start ...
+        2. 打开 ... / Open ...
+        3. 点击 ... / Click ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果 / Expected behavior
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果 / Actual behavior
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志 / 报错 / Logs
+      description: 请先脱敏 / Sanitize before posting
+      render: shell
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: 补充信息 / Additional context
+      description: 截图、配置片段、其他上下文 / Screenshots, config snippets, context

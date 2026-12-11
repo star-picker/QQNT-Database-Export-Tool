@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Build output
+build/
+dist/
+*.spec.bak
+
+# Runtime data (never commit user data)
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.clean.db
+*.decrypt.db
+output/
+log/
+logs/
+*.log
+*.arkpkg
+
+# Secrets
+.env
+*.local
+*.pem
+*.key
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
