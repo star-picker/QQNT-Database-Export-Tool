@@ -37,7 +37,7 @@ git clone https://github.com/star-picker/QQNT-Database-Export-Tool.git
 cd QQNT-Database-Export-Tool
 
 python -m venv .venv
-# Windows: .venv\\Scripts\\activate
+# Windows: .venv\Scripts\activate
 # macOS / Linux: source .venv/bin/activate
 
 pip install -r requirements.txt

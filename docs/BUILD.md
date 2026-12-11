@@ -22,7 +22,7 @@ pip install -r requirements.txt pyinstaller
 pyinstaller --clean --noconfirm build.spec
 ```
 
-产物：`dist\\ARK-1.exe`
+产物：`dist\ARK-1.exe`
 
 ### macOS / Linux
 

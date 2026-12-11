@@ -75,7 +75,7 @@ cd QQNT-Database-Export-Tool
 
 python -m venv .venv
 # Windows
-.venv\\Scripts\\activate
+.venv\Scripts\activate
 # macOS / Linux
 source .venv/bin/activate
 
