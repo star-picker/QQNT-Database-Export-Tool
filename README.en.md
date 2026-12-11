@@ -56,6 +56,19 @@ The project uses a single-file server model: `python server.py` starts the web c
 
 ---
 
+## AI / Headless usage
+
+The repository ships an agent skill (`skills/ark1/SKILL.md`) that lets an AI use ARK-1 as a read-only headless tool:
+
+    python skills/ark1/scripts/ark1_headless.py --workdir /path/to/db status
+    python skills/ark1/scripts/ark1_headless.py --workdir /path/to/db groups
+    python skills/ark1/scripts/ark1_headless.py --workdir /path/to/db history --type group --id GROUP_UID --limit 20
+    python skills/ark1/scripts/ark1_headless.py --workdir /path/to/db search --chat-type group --query "keyword"
+
+The helper starts a local server on ephemeral ports, calls the HTTP API, prints JSON and shuts it down. Installation and safety notes: [skills/ark1/README.md](skills/ark1/README.md).
+
+---
+
 ## Quick Start
 
 ### Option 1: Download the executable
@@ -218,6 +231,7 @@ On startup the program creates a `{QQ}_output/` export directory and a `log/` di
 ├── decrypt.config         # SQLCipher parameter template
 ├── export_config.json     # Default export config
 ├── requirements.txt
+├── skills/ark1/          # AI agent skill + headless helper
 └── docs/
     └── BUILD.md           # Build and release guide
 ```

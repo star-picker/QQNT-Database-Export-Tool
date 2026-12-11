@@ -10,6 +10,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **feat(skill):** 新增 `skills/ark1` agent skill 与 `ark1_headless.py`，支持 AI 只读调用状态、群/好友、聊天记录与 FTS 搜索
+
 ## [1.1.0] - 2026-12-11
 
 首个功能版本，内核同步自 ARK v15.0.13。
