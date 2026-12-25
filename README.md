@@ -6,7 +6,7 @@
 
 [![Release](https://img.shields.io/github/v/release/star-picker/QQNT-Database-Export-Tool?style=flat-square)](https://github.com/star-picker/QQNT-Database-Export-Tool/releases)
 [![Last commit](https://img.shields.io/github/last-commit/star-picker/QQNT-Database-Export-Tool?style=flat-square)](https://github.com/star-picker/QQNT-Database-Export-Tool/commits/main)
-[![License](https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat-square)](LICENSE)
+[![License](https://img.shields.io/badge/license-AGPLNC--1.0-darkred?style=flat-square)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776ab?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey?style=flat-square)](#快速开始)
 [![Agent Skill](https://img.shields.io/badge/Agent%20Skill-ark1-d97757?style=flat-square)](skills/ark1/SKILL.md)
@@ -18,7 +18,7 @@ ARK-1 读取已解密的 QQNT 本地数据库（`nt_msg` / `profile_info` / `gro
 
 项目采用单文件服务端模型：运行 `python server.py` 即可同时启动 Web 控制台、HTTP API 与 WebSocket 服务，无需额外部署。
 
-**标签：** `QQNT` `SQLCipher` `FTS5` `Windows` `CLI` `REST API` `WebSocket` `Agent Skill` `AGPL-3.0`
+**标签：** `QQNT` `SQLCipher` `FTS5` `Windows` `CLI` `REST API` `WebSocket` `Agent Skill` `AGPLNC-1.0`
 
 ---
 
@@ -473,7 +473,7 @@ GitHub Wiki 需要先在网页上创建第一页，之后可以运行 `scripts/p
 
 Copyright (C) 2025-2026 **star-picker**. All rights reserved.
 
-本项目的著作权归 star-picker 所有。你可以在 [AGPL-3.0](LICENSE) 的条款下自由使用、修改和分发本项目；分发修改后的版本时，必须保留本版权声明并以相同许可证开放源代码。
+本项目的著作权归 star-picker 所有。你可以在 [AGPLNC-1.0](LICENSE) 的条款下自由使用、修改和分发本项目；分发修改后的版本时，必须保留本版权声明并以相同许可证开放源代码。
 
 第三方组件与资源的版权归各自作者所有，详见 [THIRD_PARTY_NOTICES.zh-CN.md](THIRD_PARTY_NOTICES.zh-CN.md)。
 
@@ -481,6 +481,12 @@ Copyright (C) 2025-2026 **star-picker**. All rights reserved.
 
 ## 许可证与免责声明
 
-本项目基于 [GNU Affero General Public License v3.0](LICENSE) 发布。
+本项目基于 [AGPLNC-1.0](LICENSE)（`LicenseRef-PerryLink-AGPLNC-1.0`）发布：AGPLv3 强 copyleft 与网络源码公开条款，附加 No Claude 排除条款。
+
+- `NC` 指 **No Claude**，不是 NonCommercial。对非排除方，商用、修改、分发完全自由，须遵守 copyleft。
+- Anthropic, PBC 及其关联方、产品与服务（包括 Claude、Claude Code 及其爬虫与训练管线）为排除方，不获得本许可证下的任何权利。
+- 被许可人不得将本项目提交、存储或交由 Claude 或其他 Anthropic 产品处理，即使关闭训练与保留亦然。
+
+协议文本与背景见 [PerryLink/agplnc](https://github.com/PerryLink/agplnc)。
 
 > 本工具仅用于导出**你自己设备上、你有权访问的**聊天记录，用于个人备份与数据迁移。请遵守当地法律法规与腾讯软件许可协议。作者不对因使用本工具造成的任何数据丢失、账号风险或法律问题承担责任。

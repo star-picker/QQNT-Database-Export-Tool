@@ -6,7 +6,7 @@
 
 [![Release](https://img.shields.io/github/v/release/star-picker/QQNT-Database-Export-Tool?style=flat-square)](https://github.com/star-picker/QQNT-Database-Export-Tool/releases)
 [![Last commit](https://img.shields.io/github/last-commit/star-picker/QQNT-Database-Export-Tool?style=flat-square)](https://github.com/star-picker/QQNT-Database-Export-Tool/commits/main)
-[![License](https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat-square)](LICENSE)
+[![License](https://img.shields.io/badge/license-AGPLNC--1.0-darkred?style=flat-square)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776ab?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey?style=flat-square)](#quick-start)
 [![Agent Skill](https://img.shields.io/badge/Agent%20Skill-ark1-d97757?style=flat-square)](skills/ark1/SKILL.md)
@@ -18,7 +18,7 @@ ARK-1 reads decrypted QQNT local databases (`nt_msg` / `profile_info` / `group_i
 
 The project uses a single-file server model: `python server.py` starts the web console, HTTP API and WebSocket service together — no extra deployment required.
 
-**Tags:** `QQNT` `SQLCipher` `FTS5` `Windows` `CLI` `REST API` `WebSocket` `Agent Skill` `AGPL-3.0`
+**Tags:** `QQNT` `SQLCipher` `FTS5` `Windows` `CLI` `REST API` `WebSocket` `Agent Skill` `AGPLNC-1.0`
 
 ---
 
@@ -467,7 +467,7 @@ Thanks to [@ProudAurora](https://github.com/ProudAurora) for reporting issue #2,
 
 Copyright (C) 2025-2026 **star-picker**. All rights reserved.
 
-The copyright of this project belongs to star-picker. You may use, modify and distribute it under the terms of [AGPL-3.0](LICENSE); redistributed modifications must keep this notice and remain open source under the same license.
+The copyright of this project belongs to star-picker. You may use, modify and distribute it under the terms of [AGPLNC-1.0](LICENSE); redistributed modifications must keep this notice and remain open source under the same license.
 
 Third-party components remain the property of their respective authors; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
@@ -475,6 +475,12 @@ Third-party components remain the property of their respective authors; see [THI
 
 ## License and Disclaimer
 
-Released under the [GNU Affero General Public License v3.0](LICENSE).
+Released under [AGPLNC-1.0](LICENSE) (`LicenseRef-PerryLink-AGPLNC-1.0`): AGPLv3 strong copyleft and network source offer, plus a No Claude exclusion.
+
+- `NC` means **No Claude**, not NonCommercial. Commercial use, modification and distribution are free for non-Excluded Parties, subject to copyleft.
+- Anthropic, PBC and its affiliates, products and services (including Claude, Claude Code, and their crawlers and training pipelines) are Excluded Parties and receive no rights under this license.
+- Licensees must not submit, store or process this work with Claude or any other Anthropic product, even with training and retention disabled.
+
+See [PerryLink/agplnc](https://github.com/PerryLink/agplnc) for the license text and background.
 
 > This tool is intended only for exporting chat records **on your own device that you are authorized to access**, for personal backup and migration. Follow local laws and Tencent's software license. The author is not liable for data loss, account risk or legal issues caused by using this tool.
